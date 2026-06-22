@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>04 · 유한지평 — 최적제어·MPC, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 2 · 미래를 그리다 · CH 04</div>
+    <h1>몇 수 앞을 볼까 — 유한지평과 비용</h1>
+    <p class="intro">모델로 미래를 그릴 수 있게 됐어요(3장). 그런데 그릴 수 있는 미래는 <b>무수히</b> 많아요 — 입력을 어떻게 주느냐에 따라. 그중 <b>어느 게 좋은지</b> 고르려면 미래에 <b>점수</b>를 매겨야 해요. 그 점수가 <b>비용 J</b>예요: <b>목표에서 얼마나 벗어났나</b>(추종 오차)와 <b>입력을 얼마나 험하게 썼나</b>(입력 노력)를 더한 값. 그리고 "앞으로 <b>몇 수</b>까지 계획할까"가 <b>지평 N</b>. 비용을 정하고, N수 앞을 통째로 계획해 <b>가장 점수 낮은 입력 순서</b>를 고르는 것 — 그게 최적제어의 한 수예요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 미래에 점수 매기기</button>
+    <button data-s="1">01 · 비용의 두 항</button>
+    <button data-s="2">02 · 지평 N — 몇 수 앞</button>
+    <button data-s="3">03 · 한 덩어리로 정리</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Score the Future</span>
+    <h2>좋은 미래 = 점수가 낮은 미래</h2>
+    <p class="lead">−2에서 출발해 <b>0</b>으로 가야 해요. 가는 방법은 많아요 — <span style="color:var(--hot)">성급하게</span> 세게 밀어붙이거나, <span style="color:var(--blue)">느긋하게</span> 살살 밀거나. 어느 게 <b>좋은</b>가요? 사람마다 답이 다르니, <b>점수(비용 J)</b>로 정해요: <b>목표에서 벗어난 정도 + 입력을 험하게 쓴 정도</b>를 매 순간 더한 값. 점수가 <b>낮을수록</b> 좋은 미래죠. 두 계획을 바꿔 보며 점수를 비교하세요 — 성급하면 입력값이 비싸고, 느긋하면 오래 벗어나 있어 비싸요.</p>
+    <div class="ctl"><label>계획</label>
+      <button class="btn play" id="planA">성급하게</button>
+      <button class="btn" id="planB">느긋하게</button></div>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ <b>비용 J</b> = 미래 전체를 한 숫자로 평가. 둘 다 완벽하진 않죠 — "가장 낮은 J"를 <b>찾는</b> 게 다음 목표.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Two Terms of the Cost</span>
+    <h2>비용은 두 항의 합 — 추종 오차 + 입력 노력</h2>
+    <p class="lead">비용 J는 <b>두 부분</b>으로 나뉘어요. ① <b>추종 오차</b> — 목표(0)에서 벗어난 정도를 매 순간 합산. ② <b>입력 노력</b> — 밀기를 얼마나 험하게 썼나를 합산. <b>계획의 세기</b>를 키우면 빨리 도착해 <b>오차 비용은 줄지만</b> <b>입력 비용은 늘어요</b>(너무 세면 지나쳐 오차도 다시 늘죠). 둘의 <b>합</b>이 가장 작아지는 <b>알맞은 세기</b>가 있어요 — 슬라이더로 직접 찾아보세요.</p>
+    <div class="ctl"><label>계획의 세기</label><input type="range" id="scale1" min="0.2" max="2" step="0.05" value="0.55"></div>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 빠름(오차↓)과 절약(입력↓)은 맞바꿈. <b>합 J</b>가 최소인 지점이 "최적". 손으로 찾기 번거롭죠? → 다음 PART.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Horizon N</span>
+    <h2>몇 수 앞까지 계획할까 — 지평 N</h2>
+    <p class="lead">"앞으로 <b>몇 스텝</b>까지 내다보고 계획하나"가 <b>지평 N</b>이에요. N이 <b>너무 짧으면</b> 코앞만 봐 목표까지 못 가고(근시안), 어느 정도 <b>길어지면</b> 도달해 안착하죠. 그 이상 더 늘려도 큰 차이는 없고 계획할 스텝(계산)만 늘어요. 같은 비용 기준으로 <b>최적 입력 순서</b>를 N수만큼 풀어 그려 봐요. <b>지평 N</b>을 늘리며 — 얼마나 길어야 목표(0)까지 도달하는지 보세요.</p>
+    <div class="ctl"><label>지평 N(스텝)</label><input type="range" id="N2" min="4" max="40" step="1" value="10"></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ N은 "얼마나 멀리 계획하나". 길수록 좋지만 무한정은 비싸요 — 이 긴장이 MPC 설계의 핵심(8·9·11장).</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — One Bundle</span>
+    <h2>정리 — 모델 + 비용 + 지평 → 최적 입력 순서</h2>
+    <p class="lead">미래를 그리는 재료가 다 모였어요. <b>모델</b>(3장)로 미래를 그리고, <b>비용 J</b>로 점수를 매기고, <b>지평 N</b>만큼 내다봐요. 그러면 문제는 한 문장이 돼요: <b>"N수 동안 비용 J를 가장 작게 만드는 입력 순서를 찾아라."</b> 이 입력 순서 한 덩어리가 <b>계획</b>이에요. 남은 질문은 단 하나 — <b>어떻게 푸나?</b> 손으로 슬라이더를 돌리는 대신, 다음 PART의 <b>LQR</b>이 <b>공식 한 줄</b>로 답을 줘요.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ "어떻게 푸나"의 우아한 답. 다음 → <a href="05-cost-to-go.html" style="color:var(--q);font-weight:700">CH 05 · 끝에서 거꾸로 — cost-to-go</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 모든 비용·최적화는 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '04 · 유한지평');
+VZ.setupStepper();
+const OC=VZ.OC, clamp=VZ.clamp, fmt=VZ.fmt;
+const dt=0.1; const {A,B}=OC.discretize(OC.PLANTS.doubleInt.Ac,OC.PLANTS.doubleInt.Bc,dt);
+const Q=[[1,0],[0,0]], R=[[0.08]], Qf=[[16,0],[0,0]], x0=[-2,0];
+function plot(W,H,series,opts){ opts=opts||{}; const padL=8,padB=14,padT=8; const N=opts.N||40;
+  const ymin=opts.ymin,ymax=opts.ymax; const xx=i=>padL+i/N*(W-padL-6); const yy=v=>H-padB-(v-ymin)/(ymax-ymin)*(H-padB-padT);
+  let s=''; if(opts.hline!=null)s+=`<line x1="${padL}" y1="${yy(opts.hline)}" x2="${W-6}" y2="${yy(opts.hline)}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+  series.forEach(se=>{ if(!se.data.length)return; let d=''; se.data.forEach((v,i)=>d+=(i?'L':'M')+xx(i).toFixed(1)+' '+yy(v).toFixed(1)+' '); s+=`<path d="${d}" fill="none" stroke="${se.c}" stroke-width="${se.w||2}" ${se.dash?`stroke-dasharray="${se.dash}"`:''}/>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+// cost split: error term (Q on position) and input term (R)
+function rollU(US){ let x=x0.slice(); const xs=[x.slice()]; for(let t=0;t<US.length;t++){ x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,[US[t]])); xs.push(x.slice()); } return xs; }
+function costSplit(xs,US){ let je=0,ju=0; for(let t=0;t<xs.length;t++){ je+=xs[t][0]*xs[t][0]*Q[0][0]; if(t<US.length)ju+=US[t]*US[t]*R[0][0]; } return {je,ju,J:je+ju}; }
+
+// ===== STEP 0: two candidate plans, compare cost =====
+(function(){ const W=440,H=180,N=40;
+  // 성급: strong push then strong brake (bang-bang-ish); 느긋: small gentle push
+  const aggr=[]; for(let t=0;t<N;t++)aggr.push(t<10?2.2:(t<20?-2.2:0));
+  const lazy=[]; for(let t=0;t<N;t++)lazy.push(t<10?1.0:(t<20?-1.0:0));
+  let cur='A';
+  function render(){ const US=cur==='A'?aggr:lazy; const xs=rollU(US); const pos=xs.map(p=>p[0]); const cs=costSplit(xs,US);
+    const other=cur==='A'?costSplit(rollU(lazy),lazy):costSplit(rollU(aggr),aggr);
+    document.getElementById('s0').innerHTML=plot(W,H,[{data:pos,c:cur==='A'?'var(--hot)':'var(--blue)',w:2.6}],{N:N,ymin:-2.4,ymax:1.2,hline:0});
+    document.getElementById('lab0').innerHTML=`<b style="color:${cur==='A'?'var(--hot)':'var(--blue)'}">${cur==='A'?'성급한':'느긋한'} 계획</b> · 오차 비용 ${fmt(cs.je,1)} + 입력 비용 ${fmt(cs.ju,1)} = <b>J ${fmt(cs.J,1)}</b> &nbsp;(${cur==='A'?'느긋':'성급'}은 J ${fmt(other.J,1)})`; }
+  document.getElementById('planA').onclick=()=>{cur='A';render();};
+  document.getElementById('planB').onclick=()=>{cur='B';render();};
+  render();
+})();
+
+// ===== STEP 1: cost = error term + input term, find min by scaling optimal plan =====
+(function(){ const W=440,H=180,N=40; let scale=0.55;
+  const opt=OC.lqSolve(A,B,x0,Q,R,Qf,N).US.map(u=>u[0]); // optimal input sequence (per-step)
+  // sample total cost vs scale to find the true minimizer for labeling
+  let bestS=1,bestJ=1e9; for(let s=0.2;s<=2.0001;s+=0.05){ const US=opt.map(u=>u*s); bestJ=Math.min(bestJ,costSplit(rollU(US),US).J); }
+  function render(){ const US=opt.map(u=>u*scale); const xs=rollU(US); const pos=xs.map(p=>p[0]); const cs=costSplit(xs,US);
+    const hi=Math.max(1.2,Math.max(...pos)+0.2);
+    document.getElementById('s1').innerHTML=plot(W,H,[{data:pos,c:'var(--q)',w:2.6}],{N:N,ymin:-2.4,ymax:hi,hline:0});
+    const near=Math.abs(cs.J-bestJ)<0.6;
+    document.getElementById('lab1').innerHTML=`세기 ${fmt(scale,2)} · <span style="color:var(--hot)">오차 ${fmt(cs.je,1)}</span> + <span style="color:var(--good)">입력 ${fmt(cs.ju,1)}</span> = <b>J ${fmt(cs.J,1)}</b> ${near?'· <b style="color:var(--good)">거의 최소!</b>':(scale<0.8?'· 약해서 오차가 큼':'· 세서 입력이 큼')}`; }
+  document.getElementById('scale1').addEventListener('input',e=>{scale=+e.target.value;render();});
+  render();
+})();
+
+// ===== STEP 2: horizon N — longer plan reaches target =====
+(function(){ const W=440,H=180,VIS=42; let N=10;
+  function render(){ const r=OC.lqSolve(A,B,x0,Q,R,Qf,N); const pos=r.xs.map(p=>p[0]);
+    document.getElementById('s2').innerHTML=plot(W,H,[{data:pos,c:'var(--v)',w:2.6}],{N:VIS,ymin:-2.4,ymax:1.2,hline:0});
+    const endErr=Math.abs(r.xs[r.xs.length-1][0]);
+    const reached=endErr<0.12;
+    document.getElementById('lab2').innerHTML=`지평 N=${N} (${fmt(N*dt,1)}s) · 끝점 목표까지 거리 <b style="color:${reached?'var(--good)':'var(--hot)'}">${fmt(endErr,2)}</b> — ${endErr>0.6?'<b style="color:var(--hot)">근시안</b>: 코앞만 봐 멀리 못 감':reached?'<b style="color:var(--good)">도달·안착</b> (더 늘려도 비슷)':'거의 도달'}`; }
+  document.getElementById('N2').addEventListener('input',e=>{N=+e.target.value;render();});
+  render();
+})();
+
+// ===== STEP 3: summary =====
+(function(){ const W=440,H=170;
+  let s=`<text x="${W/2}" y="22" fill="var(--ink)" font-size="13" font-family="monospace" text-anchor="middle">최적제어 문제 = 세 재료의 결합</text>`;
+  const items=[['⚙️','모델','미래를 그린다','3장'],['💰','비용 J','미래에 점수','오차+입력'],['🔭','지평 N','몇 수 앞','계획 길이']];
+  items.forEach((it,i)=>{ const x=14+i*140; s+=`<rect x="${x}" y="40" width="126" height="88" rx="12" fill="var(--panel-2)" stroke="var(--line)"/><text x="${x+63}" y="68" font-size="22" text-anchor="middle">${it[0]}</text><text x="${x+63}" y="90" fill="var(--ink)" font-size="12.5" font-family="monospace" text-anchor="middle" font-weight="700">${it[1]}</text><text x="${x+63}" y="106" fill="var(--q)" font-size="9.5" font-family="monospace" text-anchor="middle">${it[2]}</text><text x="${x+63}" y="120" fill="var(--muted)" font-size="9" font-family="monospace" text-anchor="middle">${it[3]}</text>`; });
+  s+=`<text x="${W/2}" y="150" fill="var(--good)" font-size="11.5" font-family="monospace" text-anchor="middle">→ "J를 최소로 만드는 N수 입력 순서를 찾아라"</text>`;
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+  document.getElementById('lab3').innerHTML=`슬라이더로 손수 찾던 그 최소를, 다음 PART의 <b>LQR</b>이 <b>공식 한 줄</b>로 풀어 줘요.`;
+})();
+</script>
+</body>
+</html>

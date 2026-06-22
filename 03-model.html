@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>03 · 예측 모델 — 최적제어·MPC, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 2 · 미래를 그리다 · CH 03</div>
+    <h1>예측 모델 — 머릿속 시뮬레이터</h1>
+    <p class="intro">미래를 내다보려면 먼저 <b>"이 입력을 넣으면 미래가 어떻게 될까"</b>를 그릴 수 있어야 해요. 그 그림을 그려 주는 게 <b>모델</b>이에요. 모델은 거창한 게 아니라 <b>"지금 상태 + 지금 입력 → 다음 순간 상태"</b>라는 <b>한 스텝 규칙</b>이에요. 그 규칙을 반복해 돌리면 아직 일어나지 않은 미래의 궤적이 통째로 그려지죠. 이 장에서 <b>상태</b>가 뭔지, <b>한 스텝 규칙</b>이 뭔지, 그리고 연속 세계를 어떻게 <b>스텝으로 쪼개</b> 컴퓨터가 굴리는지 봐요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 상태가 미래를 정한다</button>
+    <button data-s="1">01 · 한 스텝 규칙 → 예측</button>
+    <button data-s="2">02 · 연속을 스텝으로 — 이산화</button>
+    <button data-s="3">03 · 예측 엔진 정리</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — State Decides the Future</span>
+    <h2>"지금"을 적으려면 — 위치만으론 부족</h2>
+    <p class="lead">같은 <b>위치</b>에서 출발해도, <b>속도</b>가 다르면 미래는 완전히 달라져요. 입력을 전혀 안 줘도(밀지 않아도) 빠르게 굴러가던 물체는 계속 나아가죠. 그래서 미래를 정하려면 위치 <b>하나</b>론 부족하고 <b>위치+속도</b>가 함께 필요해요. 이렇게 "미래를 정하는 데 필요한 최소한의 숫자 묶음"이 <b>상태(state)</b>예요. <b>출발 속도</b>를 바꿔 보세요 — 시작점은 같아도 갈 길이 갈리죠.</p>
+    <div class="ctl"><label>출발 속도</label><input type="range" id="v0" min="-1.5" max="1.5" step="0.1" value="0.8"><button class="btn play" id="go0">▶ 굴려 보기</button> <button class="btn" id="rst0">↺ 리셋</button></div>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 입력이 없어도(u=0) 미래가 갈림. <b>위치+속도 = 상태</b>. 이 둘만 알면 다음이 정해져요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — One-Step Rule Rolled Forward</span>
+    <h2>한 스텝 규칙을 반복하면 — 미래가 그려진다</h2>
+    <p class="lead">모델은 <b>"다음 상태 = (지금 상태와 입력으로 정해지는 것)"</b>이라는 한 줄 규칙이에요. 이 규칙을 한 번 적용하면 한 스텝 뒤, 또 적용하면 두 스텝 뒤… 이렇게 <b>반복</b>하면 <b>아직 일어나지 않은 미래 전체</b>를 미리 그릴 수 있죠(이걸 <b>예측 궤적</b>이라 해요). 일정한 <b>밀기 입력</b>을 정하고 "미래 그리기"를 누르면, 실제로 굴리기 전에 <b>예측선</b>이 먼저 그려져요.</p>
+    <div class="ctl"><label>일정 입력(밀기)</label><input type="range" id="u1" min="-1" max="1" step="0.1" value="0.5"><button class="btn play" id="go1">▶ 미래 그리기</button> <button class="btn" id="rst1">↺ 리셋</button></div>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 한 스텝 규칙 + 입력 계획 → <b>예측 궤적</b>. 아직 안 움직였는데 미래가 보여요. 이게 "내다보기"의 엔진.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Continuous → Steps</span>
+    <h2>연속 세계를 스텝으로 쪼갠다 — 이산화</h2>
+    <p class="lead">현실은 매끄럽게 흐르지만, 컴퓨터는 <b>띄엄띄엄</b> 계산해요. 그래서 연속 동역학을 <b>Δt 간격</b>으로 쪼개 "한 스텝 규칙"으로 바꾸죠 — 이게 <b>이산화</b>예요. <b>스텝 간격 Δt</b>를 키워 보세요: 간격이 <b>크면</b> 거칠고(미세한 매끄러움(점선)에서 벗어남), 적은 스텝으로 빨라요. <b>작으면</b> 매끄러운 진짜에 가깝지만 스텝(계산)이 많아져요. 예측의 정확도와 계산량을 맞바꾸는 손잡이죠.</p>
+    <div class="ctl"><label>스텝 간격 Δt</label><input type="range" id="dt2" min="0.05" max="0.6" step="0.05" value="0.3"><button class="btn play" id="go2">▶ 다시 그리기</button></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 점선 = 아주 잘게 쪼갠 "거의 진짜". 점·꺾은선 = Δt 간격의 예측. Δt가 클수록 진짜에서 벌어져요.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — The Prediction Engine</span>
+    <h2>정리 — 상태 + 모델 = 예측 엔진</h2>
+    <p class="lead">세 조각이 모이면 미래를 그리는 엔진이 완성돼요. ① <b>상태</b> — 지금을 적는 숫자 묶음(위치·속도). ② <b>모델(한 스텝 규칙)</b> — 상태와 입력으로 다음 상태를 내놓음. ③ <b>입력 계획</b> — 앞으로 줄 밀기의 순서. 이 셋을 반복해 굴리면 <b>예측 궤적</b>이 나와요. 아직 안 빠진 건 하나 — "여러 미래 중 <b>어느 게 좋은가</b>?" 그건 다음 장의 <b>비용</b>이에요.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 이제 미래를 그릴 수 있어요. 다음 → <a href="04-horizon.html" style="color:var(--q);font-weight:700">CH 04 · 몇 수 앞을 볼까 — 유한지평</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 모든 예측·이산화는 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '03 · 예측 모델');
+VZ.setupStepper();
+const OC=VZ.OC, clamp=VZ.clamp, fmt=VZ.fmt;
+function plot(W,H,series,opts){ opts=opts||{}; const padL=8,padB=14,padT=8; const N=opts.N||80;
+  const ymin=opts.ymin,ymax=opts.ymax; const xx=i=>padL+i/N*(W-padL-6); const yy=v=>H-padB-(v-ymin)/(ymax-ymin)*(H-padB-padT);
+  let s=''; if(opts.hline!=null)s+=`<line x1="${padL}" y1="${yy(opts.hline)}" x2="${W-6}" y2="${yy(opts.hline)}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+  series.forEach(se=>{ if(!se.data.length)return; let d=''; se.data.forEach((p,i)=>{ const X=se.xy?xx(p[0]):xx(i), Y=yy(se.xy?p[1]:p); d+=(i?'L':'M')+X.toFixed(1)+' '+Y.toFixed(1)+' '; }); s+=`<path d="${d}" fill="none" stroke="${se.c}" stroke-width="${se.w||2}" ${se.dash?`stroke-dasharray="${se.dash}"`:''}/>`;
+    if(se.dots){ se.data.forEach((p,i)=>{ const X=se.xy?xx(p[0]):xx(i), Y=yy(se.xy?p[1]:p); s+=`<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="2.6" fill="${se.c}"/>`; }); } });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+
+// ===== STEP 0: state (pos+vel) decides the future, u=0 =====
+(function(){ const W=440,H=180,total=60,dt=0.1; const {A,B}=OC.discretize(OC.PLANTS.doubleInt.Ac,OC.PLANTS.doubleInt.Bc,dt);
+  let v0=0.8,timer=null,t=0,x=[0,0],hist=[];
+  function full(v){ let xs=[0,v],h=[xs[0]]; for(let i=0;i<total;i++){ xs=OC.vAdd(OC.mvMul(A,xs),OC.mvMul(B,[0])); h.push(xs[0]); } return h; }
+  function render(){ const ghost=full(v0);
+    const lo=Math.min(-0.6,...ghost)-0.3, hi=Math.max(0.6,...ghost)+0.3;
+    document.getElementById('s0').innerHTML=plot(W,H,[{data:ghost,c:'var(--faint)',w:1.5,dash:'4 4'},{data:hist,c:'var(--hot)',w:2.6}],{N:total,ymin:lo,ymax:hi,hline:0});
+    const end=ghost[ghost.length-1];
+    document.getElementById('lab0').innerHTML= t===0?`출발 위치는 <b>같은 0</b>, 출발 속도 <b>${fmt(v0,1)}</b> — 점선이 미래(입력 0). 같은 자리도 속도가 다르면 ${end>0.05?'멀리 나아가':end<-0.05?'뒤로 흘러가':'제자리에 머물러'}요.`:`속도 ${fmt(v0,1)}로 굴러 ${total*dt}s 뒤 위치 <b style="color:var(--hot)">${fmt(hist[hist.length-1],2)}</b>. 위치+속도(=상태)만 있으면 미래가 정해져요.`; }
+  function step(){ x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,[0])); hist.push(x[0]); t++; render(); if(t>=total){clearInterval(timer);timer=null;} }
+  function go(){ if(timer)clearInterval(timer); t=0;x=[0,v0];hist=[x[0]]; timer=setInterval(step,35); }
+  document.getElementById('v0').addEventListener('input',e=>{v0=+e.target.value; if(!timer){t=0;x=[0,v0];hist=[];render();}});
+  document.getElementById('go0').onclick=go;
+  document.getElementById('rst0').onclick=()=>{ if(timer)clearInterval(timer); t=0;x=[0,v0];hist=[]; render(); };
+  render();
+})();
+
+// ===== STEP 1: roll one-step rule forward = open-loop prediction =====
+(function(){ const W=440,H=180,total=50,dt=0.1; const {A,B}=OC.discretize(OC.PLANTS.doubleInt.Ac,OC.PLANTS.doubleInt.Bc,dt);
+  let u=0.5,timer=null,t=0,x=[0,0],hist=[],pred=[];
+  function predict(uu){ let xs=[0,0],h=[xs[0]]; for(let i=0;i<total;i++){ xs=OC.vAdd(OC.mvMul(A,xs),OC.mvMul(B,[uu])); h.push(xs[0]); } return h; }
+  function render(){ pred=predict(u);
+    const lo=Math.min(-0.5,...pred)-0.3, hi=Math.max(0.5,...pred)+0.3;
+    document.getElementById('s1').innerHTML=plot(W,H,[{data:pred,c:'var(--q)',w:1.6,dash:'5 4'},{data:hist,c:'var(--good)',w:2.6}],{N:total,ymin:lo,ymax:hi,hline:0});
+    document.getElementById('lab1').innerHTML= t===0?`입력 <b>${fmt(u,1)}</b>를 계속 준다면 — <b style="color:var(--q)">예측선(점선)</b>이 먼저 그려져요. 아직 굴리지 않았는데 미래가 보이죠.`:`<b style="color:var(--good)">실제(실선)</b>가 <b style="color:var(--q)">예측(점선)</b>을 정확히 따라가요 — 모델이 맞으면 예측 = 현실.`; }
+  function step(){ x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,[u])); hist.push(x[0]); t++; render(); if(t>=total){clearInterval(timer);timer=null;} }
+  function go(){ if(timer)clearInterval(timer); t=0;x=[0,0];hist=[x[0]]; timer=setInterval(step,35); }
+  document.getElementById('u1').addEventListener('input',e=>{u=+e.target.value; if(!timer){t=0;x=[0,0];hist=[];render();}});
+  document.getElementById('go1').onclick=go;
+  document.getElementById('rst1').onclick=()=>{ if(timer)clearInterval(timer); t=0;x=[0,0];hist=[]; render(); };
+  render();
+})();
+
+// ===== STEP 2: discretization — coarse dt vs fine "truth" =====
+(function(){ const W=440,H=180; const Tend=3.0; const uConst=0.8; let dt=0.3;
+  // fine "truth": tiny-dt euler rollout of double integrator under constant input
+  // 스텝을 재정규화해 거친 궤적도 항상 정확히 t=Tend에서 끝나게 → 끝점 비교가 같은 시각 기준
+  function rollout(step){ const n=Math.max(1,Math.round(Tend/step)); const s2=Tend/n; const {A,B}=OC.discretize(OC.PLANTS.doubleInt.Ac,OC.PLANTS.doubleInt.Bc,s2);
+    let xs=[0,0]; const pts=[[0,0]]; for(let i=1;i<=n;i++){ xs=OC.vAdd(OC.mvMul(A,xs),OC.mvMul(B,[uConst])); pts.push([i*s2,xs[0]]); } pts.step=s2; pts.n=n; return pts; }
+  function render(){ const fine=rollout(0.02); const coarse=rollout(dt);
+    const N=Tend; const fd=fine.map(p=>[p[0],p[1]]), cd=coarse.map(p=>[p[0],p[1]]);
+    document.getElementById('s2').innerHTML=plot(W,H,[{data:fd,c:'var(--faint)',w:1.5,dash:'3 3',xy:true},{data:cd,c:'var(--v)',w:2.4,xy:true,dots:true}],{N:N,ymin:-0.3,ymax:4.2,hline:0});
+    const errEnd=Math.abs(coarse[coarse.length-1][1]-fine[fine.length-1][1]);
+    document.getElementById('lab2').innerHTML=`Δt ≈ ${fmt(coarse.step,2)}s · 스텝 수 ${coarse.n}개 · 진짜와의 끝점 차이 <b style="color:${errEnd>0.15?'var(--hot)':'var(--good)'}">${fmt(errEnd,2)}</b> — ${coarse.step<=0.1?'촘촘해서 거의 진짜':coarse.step>=0.4?'성기어서 많이 벌어짐':'적당'}.`; }
+  document.getElementById('dt2').addEventListener('input',e=>{dt=+e.target.value;render();});
+  document.getElementById('go2').onclick=render; render();
+})();
+
+// ===== STEP 3: prediction engine summary =====
+(function(){ const W=440,H=170;
+  let s=`<text x="${W/2}" y="22" fill="var(--ink)" font-size="13" font-family="monospace" text-anchor="middle">예측 엔진 = 세 조각</text>`;
+  const items=[['📍','상태','위치·속도','지금을 적는 숫자'],['⚙️','모델','한 스텝 규칙','다음 상태를 내놓음'],['🎯','입력 계획','앞으로 줄 밀기','순서대로 적용']];
+  items.forEach((it,i)=>{ const x=14+i*140; s+=`<rect x="${x}" y="40" width="126" height="92" rx="12" fill="var(--panel-2)" stroke="var(--line)"/><text x="${x+63}" y="68" font-size="22" text-anchor="middle">${it[0]}</text><text x="${x+63}" y="90" fill="var(--ink)" font-size="12.5" font-family="monospace" text-anchor="middle" font-weight="700">${it[1]}</text><text x="${x+63}" y="106" fill="var(--q)" font-size="9.5" font-family="monospace" text-anchor="middle">${it[2]}</text><text x="${x+63}" y="120" fill="var(--muted)" font-size="9" font-family="monospace" text-anchor="middle">${it[3]}</text>`;
+    if(i<2)s+=`<text x="${x+133}" y="90" fill="var(--faint)" font-size="16" text-anchor="middle">→</text>`; });
+  s+=`<text x="${W/2}" y="152" fill="var(--good)" font-size="11.5" font-family="monospace" text-anchor="middle">반복해 굴리면 → 예측 궤적</text>`;
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+  document.getElementById('lab3').innerHTML=`아직 빠진 하나 — "여러 미래 중 <b>어느 게 좋은가</b>?" 그 잣대가 다음 장의 <b>비용</b>이에요.`;
+})();
+</script>
+</body>
+</html>
