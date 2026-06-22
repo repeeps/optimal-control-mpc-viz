@@ -23,7 +23,7 @@
   <header>
     <div class="tag">PART 5 · 비선형·현실·너머 · CH 12</div>
     <h1>동역학으로 빚은 움직임 — 궤적최적화</h1>
-    <p class="intro">지금까지는 <b>선형</b> 시스템이었어요(LQR의 매끈한 그릇). 하지만 로봇·드론·로켓의 진짜 동역학은 <b>비선형</b>이에요 — 진자의 중력은 각도에 따라 <b>sin</b>으로 휘어, 어느 한 곳에서 만든 고정 게인이 멀리서는 안 통하죠. 게다가 힘엔 <b>한계</b>가 있어요. 거꾸로 선 진자를 <b>아래에서 위로 세우는</b> 스윙업이 대표적이에요: 위로 <b>올리는</b> 건 기세로 되지만 <b>위에서 딱 멈추는</b> 건 어려워요. 해법은 <b>"언제 얼마나 밀고 당길지" 전체 입력 순서를 비선형 동역학에 통과시켜 최적화</b>하는 것 — <b>궤적최적화</b>예요. 그 실전 방법이 <b>iLQR</b>(반복 LQR)이고요.</p>
+    <p class="intro">지금까지는 <b>선형</b>으로 풀었어요(LQR의 매끈한 그릇 — 카트폴도 직립 <b>근처에선</b> 선형처럼 다뤘죠). 하지만 로봇·드론·로켓의 진짜 동역학은 <b>비선형</b>이에요 — 진자의 중력은 각도에 따라 <b>sin</b>으로 휘어, 어느 한 곳에서 만든 고정 게인이 멀리서는 안 통하죠. 게다가 힘엔 <b>한계</b>가 있어요. 거꾸로 선 진자를 <b>아래에서 위로 세우는</b> 스윙업이 대표적이에요: 위로 <b>올리는</b> 건 기세로 되지만 <b>위에서 딱 멈추는</b> 건 어려워요. 해법은 <b>"언제 얼마나 밀고 당길지" 전체 입력 순서를 비선형 동역학에 통과시켜 최적화</b>하는 것 — <b>궤적최적화</b>예요. 그 실전 방법이 <b>iLQR</b>(반복 LQR)이고요.</p>
   </header>
 
   <nav class="stepper" id="stepper">
@@ -60,7 +60,7 @@
     <span class="kicker" style="color:var(--v)">Step 02 — Iterated LQR</span>
     <h2>비선형을 반복해서 편다 — iLQR</h2>
     <p class="lead">어떻게 풀까요? 비선형이라 LQR을 한 번에 못 써요. 대신 <b>iLQR</b>: ① 지금 궤적을 따라 <b>매 시점 그 자리에서 선형근사</b>(한 점이 아니라 궤적 <b>전체를</b> 따라), ② 그 위에서 LQR처럼 더 나은 입력을 구하고, ③ 궤적을 갱신 — 이걸 <b>반복</b>해요. 처음엔 엉성하게 흔들리던 궤적(힘=0 출발)이 반복마다 다듬어져 깔끔한 스윙업으로 수렴하죠. <b>반복 횟수</b>를 밀어 비용이 줄며 궤적이 펴지는 걸 보세요.</p>
-    <div class="ctl"><label>iLQR 반복</label><input type="range" id="it2" min="0" max="1" step="1" value="0"><button class="btn play" id="go2">▶ 반복 재생</button></div>
+    <div class="ctl"><label>iLQR 반복</label><input type="range" id="it2" min="0" max="9" step="1" value="0"><button class="btn play" id="go2">▶ 반복 재생</button></div>
     <div class="row"><div class="scene" id="s2a"></div><div class="scene" id="s2b"></div></div>
     <p class="big" id="lab2"></p>
     <p class="note" style="margin-top:6px">→ 왼쪽: 그 반복의 진자 궤적. 오른쪽: 반복에 따른 <b>비용 J</b> 감소. 선형근사를 반복하니 비선형이 풀려요.</p>
