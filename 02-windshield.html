@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>02 · 앞유리로 운전 — 최적제어·MPC, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 1 · 반응에서 예측으로 · CH 02</div>
+    <h1>앞유리로 운전 — 예측이 이긴다</h1>
+    <p class="intro">백미러(과거 오차)만 보던 데서, <b>앞유리(미래)</b>를 보면 무엇이 달라질까요? <b>미리 보면 미리 준비</b>할 수 있어요 — 굽이가 보이면 미리 감속하듯. 예측 제어는 두 부분의 합이에요: <b>피드포워드</b>(미리 아는 미래에 맞춰 계획) + <b>피드백</b>(예상 못 한 흔들림을 그때그때 보정). PID가 피드백만 가졌다면, 최적제어는 <b>둘 다</b> 가져요. "얼마나 멀리 볼까"가 새 손잡이가 되죠.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 미리 보면 미리 출발</button>
+    <button data-s="1">01 · 피드포워드 + 피드백</button>
+    <button data-s="2">02 · 얼마나 멀리 볼까</button>
+    <button data-s="3">03 · 예측의 두 재료</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Look Ahead, Leave Early</span>
+    <h2>앞을 보면 미리 출발한다</h2>
+    <p class="lead">목표가 곧(점선) 위로 오른다는 걸 알아요. <span style="color:var(--hot)">반응형(앞 안 봄)</span>은 점프 후에야 쫓고, <span style="color:var(--good)">예측형(앞 봄)</span>은 <b>목표가 갈 곳을 미리 겨냥</b>해 부드럽게 도착해요. <b>앞 보기</b>를 껐다 켜며 비교하세요 — 같은 일꾼인데 앞유리 하나로 달라지죠.</p>
+    <div class="ctl"><label><input type="checkbox" id="prev0" checked> 앞 보기(예측) 켜기</label><button class="btn play" id="go0">▶ 출발</button> <button class="btn" id="rst0">↺ 리셋</button></div>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ "미래의 목표를 미리 겨냥"하는 게 <b>피드포워드</b>. 미래를 알면 늦지 않아요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Feedforward + Feedback</span>
+    <h2>큰 그림은 예측이, 잔손질은 피드백이</h2>
+    <p class="lead">예측 제어는 둘의 합이에요. <b>피드포워드</b>가 <b>미리 아는 계획</b>(미래 목표)을 따라 큰 줄기를 잡고, <b>피드백</b>이 <b>예상 못 한 외란</b>(갑작스런 밀침)을 그때그때 메워요. <b>외란 주기</b>를 눌러 흔들어 보세요 — 계획은 흔들려도 피드백이 다시 끌어와요. <b>피드포워드만</b> 켜면(피드백 끔) 외란에 무력하죠.</p>
+    <div class="ctl"><label><input type="checkbox" id="fb1" checked> 피드백 켜기</label><button class="btn play" id="go1">▶ 출발</button> <button class="btn" id="kick1">💥 외란</button> <button class="btn" id="rst1">↺ 리셋</button></div>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ PID는 피드백만, 최적제어는 <b>피드포워드+피드백</b>. 계획으로 앞서가고, 보정으로 현실을 따라잡아요.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — How Far to Look</span>
+    <h2>얼마나 멀리 볼까 — 새 손잡이</h2>
+    <p class="lead">"앞을 본다"에도 정도가 있어요. <b>조금만</b> 보면 여전히 근시안, <b>충분히</b> 보면 미리 매끄럽게 대비해요. <b>내다보는 거리</b>를 조절하며 같은 목표 점프에 대한 반응을 보세요 — 멀리 볼수록 부드럽고 일찍 출발하죠. (단, 멀리 보려면 미래를 <b>예측할 모델</b>이 필요하고, 계산도 늘어요 — 다음 PART.)</p>
+    <div class="ctl"><label>내다보는 거리(스텝)</label><input type="range" id="look2" min="0" max="25" step="1" value="12"><button class="btn play" id="go2">▶ 출발</button></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ "내다보는 거리"가 곧 <b>예측 지평(horizon)</b>. MPC의 핵심 손잡이 중 하나예요(9·11장).</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Two Ingredients</span>
+    <h2>예측하려면 — 모델과 비용이 필요하다</h2>
+    <p class="lead">"미래를 내다본다"는 멋지지만, 그러려면 두 가지가 필요해요. ① <b>예측 모델</b> — "이 입력을 넣으면 미래가 어떻게 될까"를 알아야 미리 그려볼 수 있죠(3장). ② <b>비용</b> — 여러 미래 중 "어느 게 더 좋은가"를 판단할 잣대가 있어야 고를 수 있어요(4장). 이 둘이 갖춰지면, "최적의 미래"를 골라 지금 첫 수를 둘 수 있어요.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 먼저 "미래를 그리는 법" — 예측 모델부터. 다음 → <a href="03-model.html" style="color:var(--q);font-weight:700">CH 03 · 예측 모델</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 예측·피드백 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '02 · 앞유리');
+VZ.setupStepper();
+const OC=VZ.OC, clamp=VZ.clamp, fmt=VZ.fmt;
+const dt=0.1; const {A,B}=OC.discretize(OC.PLANTS.doubleInt.Ac,OC.PLANTS.doubleInt.Bc,dt);
+function plot(W,H,series,opts){ opts=opts||{}; const padL=8,padB=14,padT=8; const N=opts.N||80;
+  const ymin=opts.ymin,ymax=opts.ymax; const xx=i=>padL+i/N*(W-padL-6); const yy=v=>H-padB-(v-ymin)/(ymax-ymin)*(H-padB-padT);
+  let s=''; if(opts.hline!=null)s+=`<line x1="${padL}" y1="${yy(opts.hline)}" x2="${W-6}" y2="${yy(opts.hline)}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+  if(opts.vline!=null)s+=`<line x1="${xx(opts.vline)}" y1="${padT}" x2="${xx(opts.vline)}" y2="${H-padB}" stroke="var(--faint)" stroke-dasharray="2 3"/>`;
+  series.forEach(se=>{ if(!se.data.length)return; let d=''; se.data.forEach((v,i)=>d+=(i?'L':'M')+xx(i).toFixed(1)+' '+yy(v).toFixed(1)+' '); s+=`<path d="${d}" fill="none" stroke="${se.c}" stroke-width="${se.w||2}" ${se.dash?`stroke-dasharray="${se.dash}"`:''}/>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+
+// ===== STEP 0: preview vs reactive on a future step =====
+(function(){ const W=440,H=180,total=80,T=34; const kp=7,kd=5,L=16; let preview=true,timer=null,t=0,x=[0,0],hist=[],refH=[];
+  const refAt=i=>i>=T?1:0;
+  function render(){ const rd=[]; for(let i=0;i<=Math.max(t,1);i++)rd.push(refAt(i));
+    document.getElementById('s0').innerHTML=plot(W,H,[{data:rd,c:'var(--faint)',w:1.5,dash:'4 3'},{data:hist,c:preview?'var(--good)':'var(--hot)',w:2.5}],{N:total,ymin:-0.15,ymax:1.4,vline:T});
+    document.getElementById('lab0').innerHTML= preview?`앞 보기 ON — 목표가 갈 곳(${L}스텝 앞)을 미리 겨냥해 <b style="color:var(--good)">일찍 부드럽게</b> 도착.`:`앞 보기 OFF — 점프 후에야 반응해 <b style="color:var(--hot)">늦고 출렁여요</b>.`; }
+  function step(){ const aim = preview? refAt(t+L) : refAt(t); const u=[clamp(kp*(aim-x[0])-kd*x[1],-4,4)]; x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,u)); hist.push(x[0]); t++; render(); if(t>=total){clearInterval(timer);timer=null;} }
+  function go(){ if(timer)clearInterval(timer); t=0;x=[0,0];hist=[]; timer=setInterval(step,45); }
+  document.getElementById('prev0').addEventListener('change',e=>{preview=e.target.checked;});
+  document.getElementById('go0').onclick=go;
+  document.getElementById('rst0').onclick=()=>{ if(timer)clearInterval(timer); t=0;x=[0,0];hist=[]; render(); };
+  render();
+})();
+
+// ===== STEP 1: feedforward(open-loop) vs +feedback(closed-loop) =====
+(function(){ const W=440,H=180,total=120,T=30; const kp=7,kd=5,L=16; let fb=true,timer=null,t=0,x=[0,0],hist=[],pendKick=0;
+  const refAt=i=>i>=T?1:0;
+  // 피드포워드 계획: 외란 없는 '명목 모델'에서 폐루프로 미리 계산한 입력 시퀀스 u_nom[t] (개루프로 그대로 적용)
+  const uNom=[]; { let xn=[0,0]; for(let i=0;i<total;i++){ const u=clamp(kp*(refAt(i+L)-xn[0])-kd*xn[1],-5,5); uNom.push(u); xn=OC.vAdd(OC.mvMul(A,xn),OC.mvMul(B,[u])); } }
+  function render(){ const rd=[]; for(let i=0;i<=Math.max(t,1);i++)rd.push(refAt(i));
+    document.getElementById('s1').innerHTML=plot(W,H,[{data:rd,c:'var(--faint)',w:1.5,dash:'4 3'},{data:hist,c:'var(--q)',w:2.5}],{N:total,ymin:-0.7,ymax:1.5,vline:T});
+    document.getElementById('lab1').innerHTML= fb?`피드포워드(미리 겨냥) + 피드백(실제 위치 보정) 둘 다. "외란"을 눌러 밀면 — 다시 끌려와요.`:`피드백 OFF — <b>미리 짠 입력만</b> 그대로(개루프). 외란에 <b style="color:var(--hot)">무력</b>(밀리면 못 돌아옴).`; }
+  function step(){ // fb ON: 폐루프(실제 x 반응) / fb OFF: 개루프(미리 짠 uNom 그대로)
+    const u = fb ? clamp(kp*(refAt(t+L)-x[0])-kd*x[1],-5,5) : uNom[Math.min(t,total-1)];
+    x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,[u]));
+    if(pendKick){ x[1]+=pendKick; pendKick=0; }
+    hist.push(x[0]); t++; render(); if(t>=total){clearInterval(timer);timer=null;} }
+  function go(){ if(timer)clearInterval(timer); t=0;x=[0,0];hist=[]; timer=setInterval(step,45); }
+  document.getElementById('fb1').addEventListener('change',e=>{fb=e.target.checked;});
+  document.getElementById('kick1').onclick=()=>{ pendKick=-0.9; };
+  document.getElementById('go1').onclick=go;
+  document.getElementById('rst1').onclick=()=>{ if(timer)clearInterval(timer); t=0;x=[0,0];hist=[]; render(); };
+  render();
+})();
+
+// ===== STEP 2: lookahead distance =====
+(function(){ const W=440,H=180,total=80,T=34; const kp=7,kd=5; let L=12,timer=null,t=0,x=[0,0],hist=[];
+  const refAt=i=>i>=T?1:0;
+  function render(){ const rd=[]; for(let i=0;i<=Math.max(t,1);i++)rd.push(refAt(i));
+    document.getElementById('s2').innerHTML=plot(W,H,[{data:rd,c:'var(--faint)',w:1.5,dash:'4 3'},{data:hist,c:'var(--v)',w:2.5}],{N:total,ymin:-0.15,ymax:1.4,vline:T});
+    document.getElementById('lab2').innerHTML=`내다보는 거리 ${L}스텝 — ${L===0?'<b style="color:var(--hot)">0이면 반응형(근시안)</b>, 점프 후 출렁':L<8?'조금만 봐서 아직 늦음':'<b style="color:var(--v)">충분히 봐서 미리 매끄럽게</b> 출발'}.`; }
+  function step(){ const u=[clamp(kp*(refAt(t+L)-x[0])-kd*x[1],-4,4)]; x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,u)); hist.push(x[0]); t++; render(); if(t>=total){clearInterval(timer);timer=null;} }
+  function go(){ if(timer)clearInterval(timer); t=0;x=[0,0];hist=[]; timer=setInterval(step,45); }
+  document.getElementById('look2').addEventListener('input',e=>{L=+e.target.value;});
+  document.getElementById('go2').onclick=go; render();
+})();
+
+// ===== STEP 3: two ingredients =====
+(function(){ const W=440,H=150;
+  let s=`<text x="${W/2}" y="24" fill="var(--ink)" font-size="13" font-family="monospace" text-anchor="middle">미래를 내다보려면</text>`;
+  const items=[['🧠','예측 모델','"이 입력 → 미래는?"','→ 3장'],['💰','비용','"어느 미래가 더 좋나?"','→ 4장']];
+  items.forEach((it,i)=>{ const x=40+i*200; s+=`<rect x="${x}" y="44" width="170" height="86" rx="12" fill="var(--panel-2)" stroke="var(--line)"/><text x="${x+85}" y="74" font-size="24" text-anchor="middle">${it[0]}</text><text x="${x+85}" y="96" fill="var(--ink)" font-size="13" font-family="monospace" text-anchor="middle" font-weight="700">${it[1]}</text><text x="${x+85}" y="113" fill="var(--muted)" font-size="10" font-family="monospace" text-anchor="middle">${it[2]}</text><text x="${x+85}" y="126" fill="var(--q)" font-size="10" font-family="monospace" text-anchor="middle">${it[3]}</text>`; });
+  s+=`<text x="${W/2}" y="${H-4}" fill="var(--faint)" font-size="10.5" font-family="monospace" text-anchor="middle">모델 + 비용 → 최적의 미래를 골라 첫 수를</text>`;
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+  document.getElementById('lab3').innerHTML=`예측엔 <b>모델</b>(미래를 그림)과 <b>비용</b>(좋은 미래를 판단)이 필요해요 — 다음 PART에서 하나씩.`;
+})();
+</script>
+</body>
+</html>
