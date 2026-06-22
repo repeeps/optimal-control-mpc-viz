@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>0번 입문 · 최적제어·MPC, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+  .cmap{display:flex; flex-direction:column; gap:8px; margin-top:6px;}
+  .cmap a{display:flex; gap:12px; align-items:center; text-decoration:none; background:var(--panel-2); border:1px solid var(--line);
+    border-left:3px solid var(--accent,var(--q)); border-radius:11px; padding:11px 14px; transition:.15s;}
+  .cmap a:hover{transform:translateX(3px); border-color:var(--accent,var(--q));}
+  .cmap .n{font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--accent,var(--q)); font-weight:700; min-width:64px;}
+  .cmap .t{color:var(--ink); font-size:14px; font-weight:700;}
+  table.cmp{width:100%; border-collapse:collapse; margin:8px 0; font-size:13px;}
+  table.cmp th,table.cmp td{border:1px solid var(--line); padding:8px 10px; text-align:left;}
+  table.cmp th{background:var(--panel-2); color:var(--ink); font-family:'JetBrains Mono',monospace; font-size:12px;}
+  table.cmp td{color:var(--muted);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">시작하기 전에 · 5분 입문</div>
+    <h1>반응에서 예측으로</h1>
+    <p class="intro">PID는 <b>지금 난 오차</b>를 보고 반응해요 — 백미러를 보며 운전하는 셈이죠. 잘 작동하지만, <b>앞으로 올 일</b>(곧 닥칠 장애물, 넘으면 안 되는 한계)엔 늘 한 박자 늦어요. 한 걸음 더 나가볼까요 — <b>"잘함"을 비용으로 적고(②), 모델로 미래를 내다본 뒤(①), 비용이 가장 적게 드는 입력을 골라(③), 첫 수만 두고 다시 계획</b>해요. 이게 <b>최적제어와 MPC</b>예요. 제어·PID 트랙의 직계 후속편이에요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · PID는 반응한다</button>
+    <button data-s="1">01 · 세 가지 시간 관점</button>
+    <button data-s="2">02 · 예측의 힘</button>
+    <button data-s="3">03 · 코스 지도</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — PID Reacts</span>
+    <h2>지금 오차를 보고 따라간다</h2>
+    <p class="lead">바닥 위 <span style="color:var(--good)">덩어리</span>가 <span style="color:var(--hot)">목표</span>를 쫓아요(PID 제어). <b>목표를 끌어</b> 옮겨보세요 — 덩어리가 <b>지금 벌어진 오차</b>에 비례해 밀려와 따라붙어요. 잘 작동하지만, <b>미래는 전혀 안 봐요</b>. 목표가 갑자기 멀어지면 한 박자 늦게 반응하죠.</p>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ PID = "백미러 운전". 지나간/지금 오차로만 핸들을 꺾어요. 곧 닥칠 일엔 대비를 못 하죠.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Three Views of Time</span>
+    <h2>PID · LQR · MPC — 시간을 보는 법이 다르다</h2>
+    <p class="lead">세 컨트롤러의 차이는 딱 하나, <b>"시간을 어떻게 보느냐"</b>예요. PID는 <b>과거·현재 오차</b>만, LQR은 <b>먼 미래 전체</b>를 한 번에 계산해 둔 반사신경, MPC는 <b>유한한 미래를 내다보고</b> 매 순간 다시 계획해요. 아래 타임라인에서 각자 보는 구간을 비교하세요.</p>
+    <div class="scene" id="s1"></div>
+    <table class="cmp">
+      <tr><th>컨트롤러</th><th>보는 시간</th><th>모델</th><th>제약</th><th>한 줄</th></tr>
+      <tr><td><b style="color:var(--hot)">PID</b></td><td>과거·현재 오차</td><td>불필요</td><td>못 다룸</td><td>오차에 반응</td></tr>
+      <tr><td><b style="color:var(--good)">LQR</b></td><td>먼 미래 전체</td><td>선형 필요</td><td>못 다룸</td><td>비용 최적 피드백(u=−Kx)</td></tr>
+      <tr><td><b style="color:var(--q)">MPC</b></td><td>유한한 미래(지평)</td><td>필요</td><td><b>직접 다룸</b></td><td>예측·최적화·재계획</td></tr>
+    </table>
+    <p class="big" id="lab1">이 표가 코스 전체의 광고판이에요. 칸을 하나씩 채워 나가요.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — The Power of Prediction</span>
+    <h2>미래를 내다보면 — 미리 준비한다</h2>
+    <p class="lead">같은 덩어리를 목표로 보내되, <b>입력(밀 힘)에 한계</b>가 있어요(액추에이터 포화). <span style="color:var(--hot)">PID</span>는 끝까지 세게 밀다 <b>늦게 못 멈춰 오버슈트</b>해요. <span style="color:var(--q)">MPC</span>는 <b>미래 궤적을 미리 그려보고</b>(고스트) 한계 안에서 <b>미리 감속</b>해 부드럽게 멈춰요. <b>출발</b>로 둘을 비교하세요.</p>
+    <div class="ctl"><button class="btn play" id="go2">▶ 출발 (PID vs MPC)</button> <button class="btn" id="rst2">↺ 리셋</button></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ <span style="color:var(--q)">흐린 점선</span>이 MPC의 <b>미래 예측</b>이에요. 매 순간 다시 그리며 첫 수만 둬요 — 이게 코스의 하이라이트(9장).</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Course Map</span>
+    <h2>코스 지도 — 14챕터</h2>
+    <p class="lead">반응에서 예측으로 → 비용으로 목표 적기 → 미래 예측 → LQR(한 번에 푸는 해) → 제약+재계획(MPC) → 비선형·현실. 아래는 <b>핵심 척추</b>, 전체 14챕터는 <a href="index.html" style="color:var(--q)">목차</a>에.</p>
+    <div class="cmap" id="cmap"></div>
+    <p class="note" style="margin-top:14px">→ 준비됐으면 <a href="01-pid-limits.html" style="color:var(--q);font-weight:700">CH 01 · PID의 한계</a>부터! <span style="color:var(--faint)">(상태는 추정 트랙, 궤적은 모션플래닝, 최적화 원리는 미적분 트랙과 이어져요)</span></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 제어 시뮬·예측 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '0번 · 입문');
+VZ.setupStepper();
+const OC=VZ.OC, clamp=VZ.clamp, fmt=VZ.fmt;
+const dt=0.1; const {A,B}=OC.discretize(OC.PLANTS.doubleInt.Ac,OC.PLANTS.doubleInt.Bc,dt);
+// 화면 좌표: 위치 x(데이터) → 화면 px. 트랙 가로.
+function track(W,H){ const m=40; return {W,H, X:x=>m+(x+3)/6*(W-2*m), pxToX:px=>(px-m)/(W-2*m)*6-3, y0:H*0.5}; }
+function svgWrap(W,H,inner){ return `<svg viewBox="0 0 ${W} ${H}" width="100%">${inner}</svg>`; }
+
+// ===== STEP 0: PID chase (drag target) =====
+(function(){ const W=440,H=160,b=track(W,H); let x=[-2,0]; let xr=1.5; let timer=null;
+  const kp=6, kd=4.5;
+  function render(){ let s=`<line x1="${b.X(-3)}" y1="${b.y0}" x2="${b.X(3)}" y2="${b.y0}" stroke="var(--line)" stroke-width="2"/>`;
+    s+=`<line x1="${b.X(xr)}" y1="${b.y0-26}" x2="${b.X(xr)}" y2="${b.y0+26}" stroke="var(--hot)" stroke-width="2"/><circle cx="${b.X(xr)}" cy="${b.y0-30}" r="5" fill="var(--hot)"/>`;
+    s+=`<circle cx="${b.X(x[0])}" cy="${b.y0}" r="11" fill="var(--good)" stroke="#fff" stroke-width="1.5"/>`;
+    document.getElementById('s0').innerHTML=svgWrap(W,H,s);
+    document.getElementById('lab0').innerHTML=`현재 오차 = 목표−위치 = <b>${fmt(xr-x[0],2)}</b> · 입력(힘) = 오차×P + 속도×D. 오차가 클수록 세게 밀어요.`; }
+  function step(){ const u=[kp*(xr-x[0]) - kd*x[1]]; x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,u)); x[0]=clamp(x[0],-3,3); render(); }
+  function start(){ if(timer)clearInterval(timer); timer=setInterval(step,40); }
+  const el=document.getElementById('s0'); let drag=false;
+  function setT(e){ const sv=el.querySelector('svg'); if(!sv)return; const r=sv.getBoundingClientRect(); xr=clamp(b.pxToX((e.clientX-r.left)/r.width*W),-2.6,2.6); }
+  el.addEventListener('pointerdown',e=>{drag=true;setT(e);}); el.addEventListener('pointermove',e=>{if(drag)setT(e);});
+  const up=()=>drag=false; el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up);
+  render(); start();
+})();
+
+// ===== STEP 1: three time windows =====
+(function(){ const W=440,H=170; const t0=20,t1=W-20, now=(t0+t1)*0.42; const rowY=[45,90,135];
+  let s=`<line x1="${now}" y1="20" x2="${now}" y2="${H-12}" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="3 3"/><text x="${now}" y="16" fill="var(--faint)" font-size="10" font-family="monospace" text-anchor="middle">지금</text>`;
+  s+=`<text x="${t0}" y="${H-2}" fill="var(--faint)" font-size="9" font-family="monospace">과거</text><text x="${t1}" y="${H-2}" fill="var(--faint)" font-size="9" font-family="monospace" text-anchor="end">미래</text>`;
+  // PID: 과거~지금
+  s+=`<rect x="${t0}" y="${rowY[0]-10}" width="${now-t0}" height="20" rx="4" fill="rgba(251,113,133,.25)" stroke="var(--hot)"/><text x="${t0+6}" y="${rowY[0]+4}" fill="var(--hot)" font-size="11" font-family="monospace">PID: 과거·현재 오차</text>`;
+  // LQR: 지금~먼 미래 전체 (화살표 길게)
+  s+=`<rect x="${now}" y="${rowY[1]-10}" width="${t1-now}" height="20" rx="4" fill="rgba(110,231,183,.18)" stroke="var(--good)"/><text x="${now+6}" y="${rowY[1]+4}" fill="var(--good)" font-size="11" font-family="monospace">LQR: 먼 미래 전체를 한 번에</text>`;
+  // MPC: 지금~유한 지평(창) + 슬라이딩 표시
+  const hw=(t1-now)*0.45; s+=`<rect x="${now}" y="${rowY[2]-10}" width="${hw}" height="20" rx="4" fill="rgba(123,156,255,.22)" stroke="var(--q)"/><text x="${now+6}" y="${rowY[2]+4}" fill="var(--q)" font-size="11" font-family="monospace">MPC: 유한 지평(창)</text>`;
+  s+=`<path d="M${now+hw+4} ${rowY[2]} l8 -4 l0 8 z" fill="var(--q)"/><text x="${now+hw+16}" y="${rowY[2]+4}" fill="var(--faint)" font-size="10" font-family="monospace">매 순간 →</text>`;
+  document.getElementById('s1').innerHTML=svgWrap(W,H,s);
+})();
+
+// ===== STEP 2: PID vs MPC with input limit =====
+(function(){ const W=440,H=180,b=track(W,H); const ULIM=1.2; const Q=[[4,0],[0,0.2]],R=[[0.4]]; const N=25;
+  let xp,xm,predM,timer=null,t=0,running=false;
+  function reset(){ if(timer){clearInterval(timer);timer=null;} xp=[-2.2,0]; xm=[-2.2,0]; predM=null; t=0; running=false; render(); }
+  function render(){ const rowP=b.y0-26, rowM=b.y0+26;
+    let s=`<line x1="${b.X(-3)}" y1="${rowP}" x2="${b.X(3)}" y2="${rowP}" stroke="var(--line)" stroke-width="1.5"/><line x1="${b.X(-3)}" y1="${rowM}" x2="${b.X(3)}" y2="${rowM}" stroke="var(--line)" stroke-width="1.5"/>`;
+    s+=`<line x1="${b.X(0)}" y1="${rowP-22}" x2="${b.X(0)}" y2="${rowM+22}" stroke="var(--hot)" stroke-width="1.5" stroke-dasharray="3 3"/><text x="${b.X(0)}" y="14" fill="var(--hot)" font-size="10" font-family="monospace" text-anchor="middle">목표</text>`;
+    // MPC 예측 고스트
+    if(predM){ predM.forEach((px,i)=>{ if(i%2)return; s+=`<circle cx="${b.X(px[0])}" cy="${rowM}" r="2.5" fill="var(--q)" opacity="${0.5*(1-i/predM.length)+0.15}"/>`; }); }
+    s+=`<circle cx="${b.X(xp[0])}" cy="${rowP}" r="10" fill="var(--hot)" stroke="#fff" stroke-width="1.5"/><text x="${b.X(-2.8)}" y="${rowP-14}" fill="var(--hot)" font-size="11" font-family="monospace">PID</text>`;
+    s+=`<circle cx="${b.X(xm[0])}" cy="${rowM}" r="10" fill="var(--q)" stroke="#fff" stroke-width="1.5"/><text x="${b.X(-2.8)}" y="${rowM+22}" fill="var(--q)" font-size="11" font-family="monospace">MPC</text>`;
+    document.getElementById('s2').innerHTML=svgWrap(W,H,s);
+    const ovP=Math.max(0,-xp[0]), ovM=Math.max(0,-xm[0]); // 0 넘어간 정도(오버슈트)
+    document.getElementById('lab2').innerHTML= !running&&t===0?'"출발"로 둘을 동시에 보내보세요. 입력엔 한계가 있어요.':`PID 오버슈트 ${fmt(Math.max(...[ovP]),2)} vs MPC ${fmt(ovM,2)} — MPC는 미리 감속해 한계 안에서 부드럽게 멈춰요.`; }
+  function step(){ // PID: 포화된 PD
+    let uP=6*(0-xp[0])-4*xp[1]; uP=clamp(uP,-ULIM,ULIM); xp=OC.vAdd(OC.mvMul(A,xp),OC.mvMul(B,[uP]));
+    // MPC: 제약 유한지평 최적화(warm), 첫 수 적용
+    const ws=OC.lqSolve(A,B,xm,Q,R,Q,N,[0,0]); const sol=OC.optU(A,B,xm,Q,R,N,[0,0],{U0:ws.US.map(u=>[clamp(u[0],-ULIM,ULIM)]),alpha:0.03,iters:60,umin:-ULIM,umax:ULIM});
+    predM=sol.xs; const uM=sol.US[0][0]; xm=OC.vAdd(OC.mvMul(A,xm),OC.mvMul(B,[uM]));
+    t++; render(); if(t>90){ clearInterval(timer); timer=null; running=false; } }
+  function go(){ if(running)return; reset(); running=true; timer=setInterval(step,60); }
+  document.getElementById('go2').onclick=go;
+  document.getElementById('rst2').onclick=reset; reset();
+})();
+
+// ===== STEP 3: course map =====
+(function(){ const chs=[['01','PID의 한계 — 백미러','pid-limits'],['04','몇 수 앞을 볼까','horizon'],['06','LQR — 게인이 한 번에','lqr'],['08','제약이라는 벽','constraints'],['09','후퇴지평 — MPC 심장','receding-horizon'],['14','너머에는','beyond']];
+  document.getElementById('cmap').innerHTML=chs.map(([n,t,f])=>`<a href="${n}-${f}.html"><span class="n">CH ${n}</span><span class="t">${t}</span></a>`).join('');
+})();
+</script>
+</body>
+</html>

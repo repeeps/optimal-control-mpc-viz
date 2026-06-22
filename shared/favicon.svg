@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#0b1020"/>
+  <!-- 지나온 경로(실선) -->
+  <path d="M4 24 C 8 23, 10 20, 13 17" fill="none" stroke="#6ee7b7" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- 현재 위치 -->
+  <circle cx="13" cy="17" r="2.6" fill="#6ee7b7"/>
+  <!-- 미래 예측(고스트, 점선) -->
+  <path d="M13 17 C 17 13, 20 10, 25 7" fill="none" stroke="#7b9cff" stroke-width="2" stroke-dasharray="2.5 2.5" stroke-linecap="round" opacity="0.9"/>
+  <!-- 목표 -->
+  <circle cx="26" cy="6" r="3" fill="#fbbf24"/>
+  <!-- 지평 창(예측 구간 표시) -->
+  <rect x="14.5" y="5" width="13" height="13" rx="2" fill="none" stroke="#33405e" stroke-width="1.1" stroke-dasharray="2 2"/>
+</svg>

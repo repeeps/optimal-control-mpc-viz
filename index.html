@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>최적제어·MPC, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .hero{text-align:center; padding:30px 0 10px;}
+  .hero .tag{font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:.25em; text-transform:uppercase; color:var(--q);}
+  .hero h1{font-size:clamp(30px,6vw,52px); font-weight:800; letter-spacing:-.03em; margin:14px 0 12px; line-height:1.05;
+    background:linear-gradient(100deg,#fff,#9bb6ff 55%,var(--v)); -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .hero p{color:var(--muted); max-width:680px; margin:0 auto; font-size:16px;}
+  .seclabel{font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:.18em; text-transform:uppercase;
+    color:var(--muted); margin:46px 0 16px; padding-bottom:8px; border-bottom:1px solid var(--line);}
+  .cards{display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px;}
+  .ccard{display:block; text-decoration:none; background:var(--panel); border:1px solid var(--line); border-radius:18px;
+    padding:22px; transition:.22s; position:relative; overflow:hidden;}
+  .ccard::before{content:''; position:absolute; inset:0 auto 0 0; width:4px; background:var(--accent,var(--q)); opacity:.8;}
+  .ccard:hover{transform:translateY(-4px); border-color:var(--accent,var(--q)); box-shadow:0 14px 36px rgba(0,0,0,.35);}
+  .ccard .num{font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--accent,var(--q)); font-weight:700;}
+  .ccard h3{margin:8px 0 8px; font-size:18px; color:var(--ink); letter-spacing:-.01em;}
+  .ccard p{margin:0; font-size:13.5px; color:var(--muted); line-height:1.6;}
+  .ccard .chips{margin-top:14px; display:flex; gap:6px; flex-wrap:wrap;}
+  .ccard .chip{font-family:'JetBrains Mono',monospace; font-size:10px; padding:3px 8px; border-radius:6px;
+    background:var(--panel-2); border:1px solid var(--line); color:var(--muted);}
+  .foot{margin-top:60px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="tag">Optimal Control & MPC, 눈으로 보기</div>
+    <h1>최적제어·MPC, 눈으로 보기</h1>
+    <p>PID는 <b>지금 오차에 반응</b>해요. 한 걸음 더 — <b>미래를 내다보고(예측) 비용을 가장 적게 드는 입력을 고르고(최적화), 첫 수만 두고 다시 계획</b>해요. <b>LQR·후퇴지평·MPC</b>를 수식 대신 <b>작은 시스템을 직접 세우고 예측궤적을 만지며</b> 익히는 0번 입문 + 14챕터.</p>
+  </div>
+
+  <a href="00-intro.html" style="display:block;text-decoration:none;margin:8px 0 4px;padding:18px 22px;border-radius:16px;background:linear-gradient(100deg,rgba(251,191,36,.12),rgba(55,189,248,.08));border:1px solid var(--hot);transition:.2s">
+    <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--hot);font-weight:700">👋 처음이세요?</div>
+    <div style="font-size:18px;font-weight:800;color:var(--ink);margin:6px 0 4px">0번 — 반응에서 예측으로 (수식 없는 5분 입문)</div>
+    <div style="font-size:13.5px;color:var(--muted)">PID(과거 반응) → LQR(비용 최적) → MPC(미래 예측+제약+재계획). 세 컨트롤러가 "시간을 어떻게 보는지" 한눈에. →</div>
+  </a>
+  <p class="note" style="margin:6px 2px 0;color:var(--faint);font-size:13px">📚 처음이라면 <b>0번부터 순서대로</b>. 수식·기호는 <b>몰라도 돼요</b> — 미래 예측궤적이 그려지고 비용이 줄어드는 걸 직접 보며 익혀요. 척추는 <b>백미러(01)→몇 수 앞(04)→LQR(06)→제약(08)→후퇴지평(09)→너머(14)</b>. <b>제어·PID 트랙 CH16 'PID 너머'</b>에서 본 카드를 여기서 펼쳐요. (칼만은 → 추정, QP 푸는 법은 → 미적분 트랙)</p>
+
+  <div class="seclabel">PART 1 · 반응에서 예측으로</div>
+  <div class="cards">
+    <a class="ccard" href="01-pid-limits.html"><div class="num">01</div><h3>PID의 한계 — 백미러 운전</h3><p>과거 오차만 보면 제약도, 미리 보이는 장애물도 못 다룬다.</p><div class="chips"><span class="chip">PID 너머</span></div></a>
+    <a class="ccard" href="02-windshield.html"><div class="num">02</div><h3>앞유리로 운전 — 예측이 이긴다</h3><p>미래를 내다보면 미리 대비한다. 피드포워드 + 피드백.</p><div class="chips"><span class="chip">predict</span></div></a>
+  </div>
+
+  <div class="seclabel">PART 2 · 미래를 그리다</div>
+  <div class="cards">
+    <a class="ccard" href="03-model.html"><div class="num">03</div><h3>예측 모델</h3><p>"이 입력을 넣으면 미래가 이렇게" — 머릿속 시뮬레이터(상태공간).</p><div class="chips"><span class="chip">state space</span></div></a>
+    <a class="ccard" href="04-horizon.html"><div class="num">04</div><h3>몇 수 앞을 볼까 — 유한지평</h3><p>비용(목표추종+입력절약)을 정하고, 앞 N수를 통째로 계획한다.</p><div class="chips"><span class="chip">cost J</span><span class="chip">horizon</span></div></a>
+  </div>
+
+  <div class="seclabel">PART 3 · 한 번에 푸는 해 — LQR</div>
+  <div class="cards">
+    <a class="ccard" href="05-cost-to-go.html"><div class="num">05</div><h3>끝에서 거꾸로 — cost-to-go</h3><p>"남은 비용 지도"를 끝에서부터 칠해 내려온다(동적계획).</p><div class="chips"><span class="chip">DP</span></div></a>
+    <a class="ccard" href="06-lqr.html"><div class="num">06</div><h3>LQR — 비용만 정하면 게인이 한 번에</h3><p>먼 미래까지 보면 최적 입력이 u=−Kx로 굳는다. 같은 카트폴, 손튜닝 vs 비용.</p><div class="chips"><span class="chip">LQR</span><span class="chip">u=−Kx</span></div></a>
+    <a class="ccard" href="07-q-and-r.html"><div class="num">07</div><h3>두 손잡이 — Q와 R</h3><p>Q는 "오차를 얼마나 싫어하나", R은 "입력을 얼마나 아끼나". 빠름↔부드러움.</p><div class="chips"><span class="chip">tuning</span></div></a>
+  </div>
+
+  <div class="seclabel">PART 4 · 현실의 벽 — MPC</div>
+  <div class="cards">
+    <a class="ccard" href="08-constraints.html"><div class="num">08</div><h3>제약이라는 벽</h3><p>입력 포화·안전선을 직접 다룬다 — LQR은 못 하고 MPC가 한다. 1D 로켓 착륙.</p><div class="chips"><span class="chip">constraints</span></div></a>
+    <a class="ccard" href="09-receding-horizon.html"><div class="num">09</div><h3>매 순간 다시 계획 — 후퇴지평</h3><p>N수 계획, 1수 실행, 다시 본다. MPC의 심장(고스트 예측궤적).</p><div class="chips"><span class="chip">MPC</span><span class="chip">receding</span></div></a>
+    <a class="ccard" href="10-model-error.html"><div class="num">10</div><h3>모델오차와 피드백 보정</h3><p>예측이 틀려도, 매 스텝 현실을 다시 재서 계획을 고친다.</p><div class="chips"><span class="chip">feedback</span></div></a>
+    <a class="ccard" href="11-stability.html"><div class="num">11</div><h3>안정성 가드레일</h3><p>너무 짧은 지평은 흔들린다. 종단비용·종단영역으로 끝을 묶는다.</p><div class="chips"><span class="chip">stability</span></div></a>
+  </div>
+
+  <div class="seclabel">PART 5 · 비선형·현실·너머</div>
+  <div class="cards">
+    <a class="ccard" href="12-trajopt.html"><div class="num">12</div><h3>동역학으로 빚은 움직임 — 궤적최적화</h3><p>비선형은 반복해서 편다(iLQR). 카트폴 스윙업.</p><div class="chips"><span class="chip">iLQR</span></div></a>
+    <a class="ccard" href="13-lqg.html"><div class="num">13</div><h3>따로 풀어도 되는 이유 — LQG</h3><p>안 보이면 추정으로 채우고 LQR. 분리원리.</p><div class="chips"><span class="chip">LQG</span></div></a>
+    <a class="ccard" href="14-beyond.html"><div class="num">14</div><h3>너머에는</h3><p>실시간 계산·비선형 MPC·학습 기반, 그리고 계획→최적제어→PID 스택.</p><div class="chips"><span class="chip">→RL</span></div></a>
+  </div>
+
+  <p class="foot" style="margin-top:30px">// 최적제어·MPC 핵심을 직접 만든 비영리 인터랙티브 학습 자료 · 모든 시뮬·최적화는 브라우저에서 실시간 계산</p>
+</div>
+
+<script>
+(function(){
+  const PAL=['var(--hot)','var(--q)','var(--v)','var(--good)','var(--pink)','var(--blue)'];
+  document.querySelectorAll('a.ccard').forEach((a,i)=>{ a.style.setProperty('--accent', PAL[i%PAL.length]); });
+})();
+</script>
+</body>
+</html>
