@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>07 · Q와 R — 최적제어·MPC, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 3 · 한 번에 푸는 해 — LQR · CH 07</div>
+    <h1>두 손잡이 — Q와 R</h1>
+    <p class="intro">LQR은 "비용만 정하면 게인이 나온다"고 했죠(6장). 그 <b>비용</b>에는 손잡이가 둘 있어요. <b>Q</b>는 <b>"목표에서 벗어난 걸 얼마나 싫어하나"</b>(추종 오차의 무게), <b>R</b>은 <b>"입력을 얼마나 아끼나"</b>(입력 노력의 무게)예요. Q를 키우면 <b>빠르지만 거칠게</b>(입력 펑펑), R을 키우면 <b>아끼지만 굼뜨게</b> 움직여요. 결국 중요한 건 <b>둘의 비율</b> — <b>빠름</b>과 <b>부드러움/절약</b> 사이의 균형을 당신이 정하는 거죠. PID 게인을 더듬는 대신, <b>"무엇을 더 신경 쓸지"</b>를 말하면 게인은 알아서 따라와요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · Q — 오차를 싫어하기</button>
+    <button data-s="1">01 · R — 입력을 아끼기</button>
+    <button data-s="2">02 · 비율 — 빠름↔부드러움</button>
+    <button data-s="3">03 · 정리</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Q: How Much You Hate Error</span>
+    <h2>Q를 키우면 — 빨리, 하지만 거칠게</h2>
+    <p class="lead"><b>Q</b>는 "목표에서 벗어난 걸 얼마나 싫어하나"예요. Q를 <b>키울수록</b> 오차를 못 참아 <b>세게 빨리</b> 목표로 달려가요 — 대신 <b>입력을 펑펑</b> 쓰고 출렁일 수 있죠. (여기선 R을 고정.) <b>Q</b>를 밀어 보며 정착이 빨라지는 대신 최대 입력이 커지는 걸 보세요. 게인은 손대지 않아요 — Q만 바꾸면 LQR이 게인을 <b>다시 계산</b>해 줘요.</p>
+    <div class="ctl"><label>Q (오차 싫어하는 정도)</label><input type="range" id="q0" min="0.3" max="20" step="0.1" value="1"><button class="btn play" id="go0">▶ 출발</button></div>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ Q↑ = "빨리 가!" 게인 K가 커지고, 빠르지만 입력이 비싸져요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — R: How Much You Save Input</span>
+    <h2>R을 키우면 — 아끼지만, 굼뜨게</h2>
+    <p class="lead"><b>R</b>은 "입력을 얼마나 아끼나"예요. R을 <b>키울수록</b> 험한 입력을 꺼려 <b>살살 부드럽게</b> 움직여요 — 대신 목표 도달이 <b>느려지죠</b>. (여기선 Q를 고정.) 연료·모터·승차감이 아까울 때 R을 올려요. <b>R</b>을 밀어 보며 최대 입력이 줄어드는 대신 정착이 느려지는 걸 보세요.</p>
+    <div class="ctl"><label>R (입력 아끼는 정도)</label><input type="range" id="r1" min="0.05" max="6" step="0.05" value="0.3"><button class="btn play" id="go1">▶ 출발</button></div>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ R↑ = "살살 해". 게인 K가 작아지고, 부드럽지만 느려져요.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — The Ratio</span>
+    <h2>중요한 건 비율 — 빠름과 부드러움 사이</h2>
+    <p class="lead">사실 LQR이 보는 건 Q와 R의 <b>비율</b>이에요. <b>Q/R이 크면</b> "오차가 더 미워" → 빠르고 거칠게, <b>작으면</b> "입력이 더 아까워" → 부드럽고 느리게. 두 손잡이를 함께 돌리며 <b>정착 시간</b>(빠름)과 <b>최대 입력</b>(노력)이 맞바꿈되는 걸 보세요. 정답은 없어요 — <b>당신이 무엇을 더 원하는지</b>가 답이고, 그걸 말하면 게인은 따라와요.</p>
+    <div class="ctl"><label>Q</label><input type="range" id="q2" min="0.3" max="20" step="0.1" value="3"><label>R</label><input type="range" id="r2" min="0.05" max="6" step="0.05" value="0.3"></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 한 손잡이(빠름)를 당기면 다른 쪽(절약)이 밀려요. 이 맞바꿈을 고르는 게 LQR 설계.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Recap</span>
+    <h2>정리 — Q·R은 "당신의 의도"</h2>
+    <p class="lead">PID에선 게인 P·I·D를 직접 더듬었지만, LQR에선 <b>"무엇을 얼마나 신경 쓸지"</b>만 말하면 돼요. <b>Q</b>(오차를 싫어하는 정도)와 <b>R</b>(입력을 아끼는 정도) — 이 둘이 디자이너의 <b>의도</b>이고, 게인 K는 거기서 공식으로 따라와요. 여기까지가 LQR의 전부예요: <b>모델 + (Q·R) → 게인 → u=−Kx</b>. 하지만 현실엔 LQR이 못 넘는 벽이 있어요 — <b>입력 한계, 안전선 같은 제약</b>. Q·R을 아무리 잘 골라도 "절대 넘으면 안 되는 선"은 다루지 못하죠. 그 벽을 정면으로 다루는 게 다음 PART의 <b>MPC</b>예요.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 현실의 벽, 제약. 다음 → <a href="08-constraints.html" style="color:var(--q);font-weight:700">CH 08 · 제약이라는 벽</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · Q·R·게인 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '07 · Q와 R');
+VZ.setupStepper();
+const OC=VZ.OC, clamp=VZ.clamp, fmt=VZ.fmt;
+const dt=0.1; const {A,B}=OC.discretize(OC.PLANTS.doubleInt.Ac,OC.PLANTS.doubleInt.Bc,dt);
+const total=90;
+function sim(qp,r){ const Q=[[qp,0],[0,0.3]],R=[[r]]; const {K}=OC.dlqr(A,B,Q,R);
+  let x=[-2,0],hist=[x[0]],us=[],within=[]; for(let t=0;t<total;t++){ const u=-(K[0][0]*x[0]+K[0][1]*x[1]); us.push(u); x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,[u])); hist.push(x[0]); within.push(Math.abs(x[0])<0.05&&Math.abs(x[1])<0.1); }
+  // 정착 = 이후로 계속 임계 이내인 첫 시각(잠깐 재이탈 무시)
+  let settle=null; for(let t=total-1;t>=0;t--){ if(!within[t]){ settle=(t+2)<=total?(t+2)*dt:null; break; } if(t===0)settle=dt; }
+  const maxU=Math.max(...us.map(Math.abs)); return {hist,us,maxU,settle,K}; }
+function plot(W,H,r,playT){ const padB=14,padT=8; const ymin=-2.4,ymax=1.2; const xx=i=>8+i/total*(W-14); const yy=v=>H-padB-(v-ymin)/(ymax-ymin)*(H-padB-padT);
+  let s=`<line x1="8" y1="${yy(0)}" x2="${W-6}" y2="${yy(0)}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+  const shown = playT==null? r.hist : r.hist.slice(0, playT+1);
+  let d=''; shown.forEach((v,i)=>{ d+=(i?'L':'M')+xx(i).toFixed(1)+' '+yy(clamp(v,ymin,ymax)).toFixed(1)+' '; }); s+=`<path d="${d}" fill="none" stroke="var(--v)" stroke-width="2.6"/>`;
+  if(r.settle!=null){ const si=Math.round(r.settle/dt); s+=`<line x1="${xx(si)}" y1="${padT}" x2="${xx(si)}" y2="${H-padB}" stroke="var(--good)" stroke-dasharray="2 3"/>`; }
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+
+// generic animated runner
+function mk(panel,getParams,labFn){ const W=440,H=190; let timer=null;
+  function render(playT){ const p=getParams(); const r=sim(p.qp,p.r); document.getElementById(panel.s).innerHTML=plot(W,H,r,playT); document.getElementById(panel.lab).innerHTML=labFn(p,r); return r; }
+  function go(){ if(timer)clearInterval(timer); render(0); let t=0; timer=setInterval(()=>{ t+=2; render(t); if(t>=total){clearInterval(timer);timer=null;render();} },35); }
+  return {render:()=>{ if(timer){clearInterval(timer);timer=null;} render(); }, go}; }
+
+// ===== STEP 0: vary Q (R fixed 0.3) =====
+(function(){ let q=1; const m=mk({s:'s0',lab:'lab0'},()=>({qp:q,r:0.3}),(p,r)=>`Q=${fmt(q,1)} (R 고정 0.3) · 게인 K=[${fmt(r.K[0][0],2)}, ${fmt(r.K[0][1],2)}] · 정착 <b style="color:var(--good)">${r.settle?fmt(r.settle,1)+'s':'—'}</b> · 최대 입력 <b style="color:var(--hot)">${fmt(r.maxU,2)}</b> — Q↑이면 빨라지고 입력↑.`);
+  document.getElementById('q0').addEventListener('input',e=>{q=+e.target.value;m.render();});
+  document.getElementById('go0').onclick=m.go; m.render();
+})();
+// ===== STEP 1: vary R (Q fixed 1) =====
+(function(){ let r=0.3; const m=mk({s:'s1',lab:'lab1'},()=>({qp:1,r:r}),(p,rr)=>`R=${fmt(r,2)} (Q 고정 1) · 게인 K=[${fmt(rr.K[0][0],2)}, ${fmt(rr.K[0][1],2)}] · 정착 <b style="color:var(--good)">${rr.settle?fmt(rr.settle,1)+'s':'—'}</b> · 최대 입력 <b style="color:var(--hot)">${fmt(rr.maxU,2)}</b> — R↑이면 부드럽고 느려져요.`);
+  document.getElementById('r1').addEventListener('input',e=>{r=+e.target.value;m.render();});
+  document.getElementById('go1').onclick=m.go; m.render();
+})();
+// ===== STEP 2: ratio =====
+(function(){ let q=3,r=0.3; const m=mk({s:'s2',lab:'lab2'},()=>({qp:q,r:r}),(p,rr)=>{ const ratio=q/r; return `Q/R = <b>${fmt(ratio,1)}</b> · 정착 <b style="color:var(--good)">${rr.settle?fmt(rr.settle,1)+'s':'—'}</b> · 최대 입력 <b style="color:var(--hot)">${fmt(rr.maxU,2)}</b> — ${ratio>30?'빠름 우선(거침)':ratio<3?'절약 우선(굼뜸)':'균형'}.`; });
+  document.getElementById('q2').addEventListener('input',e=>{q=+e.target.value;m.render();});
+  document.getElementById('r2').addEventListener('input',e=>{r=+e.target.value;m.render();});
+  m.render();
+})();
+// ===== STEP 3: summary =====
+(function(){ const W=440,H=150;
+  let s=`<text x="${W/2}" y="22" fill="var(--ink)" font-size="13" font-family="monospace" text-anchor="middle">두 손잡이 = 디자이너의 의도</text>`;
+  const items=[['🎯','Q','오차를 싫어','↑ 빠름·거침'],['🪶','R','입력을 아껴','↑ 부드럼·느림']];
+  items.forEach((it,i)=>{ const x=70+i*170; s+=`<rect x="${x}" y="40" width="150" height="80" rx="12" fill="var(--panel-2)" stroke="var(--line)"/><text x="${x+75}" y="68" font-size="22" text-anchor="middle">${it[0]}</text><text x="${x+75}" y="90" fill="var(--ink)" font-size="13" font-family="monospace" text-anchor="middle" font-weight="700">${it[1]} — ${it[2]}</text><text x="${x+75}" y="107" fill="var(--q)" font-size="10" font-family="monospace" text-anchor="middle">${it[3]}</text>`; });
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+  document.getElementById('lab3').innerHTML=`Q·R(또는 그 비율)을 정하면 게인은 공식이 줘요. 단, LQR은 <b>제약</b>을 못 다뤄요 — 다음 PART의 MPC.`;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>06 · LQR — 최적제어·MPC, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 3 · 한 번에 푸는 해 — LQR · CH 06</div>
+    <h1>LQR — 비용만 정하면 게인이 한 번에</h1>
+    <p class="intro">앞 장에서 "남은 비용 지도"를 끝에서 거꾸로 칠했죠(5장). 우리 문제처럼 <b>모델이 선형</b>이고 <b>비용이 2차식</b>(오차²+입력²)이면, 그 지도가 항상 <b>매끈한 타원 그릇</b>이라는 놀라운 사실이 있어요. 그러면 최적 입력이 <b>u = −K·(상태)</b> — <b>게인 K를 상태에 곱해 빼는 딱 한 줄</b>로 굳어요. 손으로 PID 게인을 더듬더듬 맞추던 일이, <b>"비용(Q·R)만 정하면 K가 공식으로 튀어나오는"</b> 일로 바뀌죠. 이게 <b>LQR</b>(선형·2차 최적 제어)예요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 게인이 한 값으로 굳는다</button>
+    <button data-s="1">01 · u=−Kx — 막대 세우기</button>
+    <button data-s="2">02 · 손튜닝 vs 비용</button>
+    <button data-s="3">03 · 정리</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — The Gain Settles</span>
+    <h2>먼 미래까지 보면 — 게인이 한 값으로 굳는다</h2>
+    <p class="lead">5장의 지도는 "거슬러 오를수록" 수렴했어요. 그 지도에서 나오는 <b>최적 게인 K</b>도 마찬가지예요. 끝이 코앞이면(남은 스텝 적음) 게인이 들쭉날쭉하지만, <b>남은 스텝이 많아질수록</b> 두 게인값(위치 게인·속도 게인)이 <b>각각 한 값으로 수렴</b>해요. 그래서 "충분히 먼 미래"를 보는 LQR은 시간에 안 변하는 <b>고정 게인 하나</b>면 충분하죠. <b>남은 스텝</b> 축을 따라 게인이 평평해지는 걸 보세요.</p>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 수렴한 고정 게인 = LQR 게인. "끝까지 통째 계획" 대신 <b>K 하나</b>만 들고 다니면 돼요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — u=−Kx Balances the Pole</span>
+    <h2>한 줄 공식이 막대를 세운다</h2>
+    <p class="lead">고전 난제 — <b>카트 위 거꾸로 선 막대</b>(쓰러지려는). LQR은 카트의 <b>위치·속도</b>와 막대의 <b>각도·각속도</b> 네 숫자에 게인 K를 곱해 빼서 밀 힘을 정해요: <b>u = −K·(상태)</b>. 그게 전부예요. <b>막대 차기</b>로 막대를 툭 건드려 보세요 — LQR이 즉시 받아쳐 다시 세우고, 카트도 가운데로 데려와요. 손으로 규칙을 짠 게 아니라 <b>비용에서 나온 게인</b>이 알아서 하는 거죠.</p>
+    <div class="ctl"><button class="btn play" id="go1">▶ 시작</button> <button class="btn" id="kick1">🥢 막대 차기</button> <button class="btn" id="rst1">↺ 리셋</button></div>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 네 숫자 × 게인 = 한 줄. 이 게인 K는 우리가 정한 <b>비용</b>에서 자동으로 계산됐어요.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Hand-Tuning vs Cost</span>
+    <h2>손으로 더듬기 vs 비용으로 단번에</h2>
+    <p class="lead">−2에서 0으로. <b>위치 게인·속도 게인</b>을 손으로 밀어 보세요 — 너무 작으면 굼뜨고, 크면 출렁이고, 균형 찾기가 까다롭죠(비용 J로 점수가 떠요). 그다음 <b>"LQR 게인"</b>을 누르면, 우리가 정한 <b>비용에서 계산된 최적 게인</b>이 슬라이더에 꽂혀요 — 손튜닝이 좀처럼 못 내려간 <b>가장 낮은 J</b>로. 같은 두 손잡이인데, 하나는 감으로 하나는 공식으로.</p>
+    <div class="ctl"><label>위치 게인</label><input type="range" id="k1" min="0" max="5" step="0.05" value="0.7"><label>속도 게인</label><input type="range" id="k2" min="0" max="5" step="0.05" value="0.5"><button class="btn play" id="goL">⚙ LQR 게인</button></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ LQR은 "어느 게인이 비용을 최소로?"의 정답을 <b>공식으로</b> 줘요. 그 두 손잡이의 정체가 다음 장의 <b>Q와 R</b>.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Recap</span>
+    <h2>정리 — 비용 → 게인, 한 줄로</h2>
+    <p class="lead">LQR의 약속은 단순해요. <b>모델(선형) + 비용(2차식)</b>을 주면, "남은 비용 지도"가 타원 그릇으로 굳고, 거기서 <b>고정 게인 K</b>가 공식으로 나와요. 제어는 매 순간 <b>u = −K·(상태)</b> 한 줄. PID처럼 게인을 손으로 더듬지 않고, <b>"무엇을 얼마나 신경 쓸까"(비용)</b>만 정하면 되죠. 단 하나 — LQR은 <b>입력 한계·안전선 같은 제약</b>은 다루지 못해요. 현실의 그 벽을 넘는 게 다음 PART의 <b>MPC</b>예요.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 두 손잡이 Q·R부터. 다음 → <a href="07-q-and-r.html" style="color:var(--q);font-weight:700">CH 07 · 두 손잡이 — Q와 R</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · LQR 게인·카트폴 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '06 · LQR');
+VZ.setupStepper();
+const OC=VZ.OC, clamp=VZ.clamp, fmt=VZ.fmt;
+
+// ===== STEP 0: finite-horizon gain converges to constant =====
+(function(){ const W=440,H=200; const dt=0.1; const {A,B}=OC.discretize(OC.PLANTS.doubleInt.Ac,OC.PLANTS.doubleInt.Bc,dt);
+  const Q=[[1,0],[0,0.3]],R=[[0.3]]; const NH=60; const {Ks}=OC.finiteLQ(A,B,Q,R,Q,NH);
+  // steps-to-go s = NH - t ; gain K_t. plot vs s (1..NH)
+  const k1=[],k2=[]; for(let s=1;s<=NH;s++){ const K=Ks[NH-s]; k1.push(K[0][0]); k2.push(K[0][1]); }
+  const conv=Ks[0][0]; // converged
+  function plot(){ const padL=34,padB=22,padT=10,padR=8; const xx=s=>padL+(s-1)/(NH-1)*(W-padL-padR); const ymax=2.6; const yy=v=>H-padB-v/ymax*(H-padB-padT);
+    let g=''; for(const yv of [0,1,2]) g+=`<line x1="${padL}" y1="${yy(yv)}" x2="${W-padR}" y2="${yy(yv)}" stroke="var(--line)" stroke-dasharray="3 3"/><text x="6" y="${yy(yv)+3}" fill="var(--faint)" font-size="9" font-family="monospace">${yv}</text>`;
+    function line(arr,c){ let d=''; arr.forEach((v,i)=>d+=(i?'L':'M')+xx(i+1).toFixed(1)+' '+yy(v).toFixed(1)+' '); return `<path d="${d}" fill="none" stroke="${c}" stroke-width="2.4"/>`; }
+    g+=line(k1,'var(--q)')+line(k2,'var(--hot)');
+    g+=`<text x="${W-padR-2}" y="${yy(k1[k1.length-1])-4}" fill="var(--q)" font-size="10" font-family="monospace" text-anchor="end">위치 게인</text>`;
+    g+=`<text x="${W-padR-2}" y="${yy(k2[k2.length-1])+12}" fill="var(--hot)" font-size="10" font-family="monospace" text-anchor="end">속도 게인</text>`;
+    g+=`<text x="${W/2}" y="${H-6}" fill="var(--muted)" font-size="10" font-family="monospace" text-anchor="middle">남은 스텝 (적음 → 많음)</text>`;
+    document.getElementById('s0').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`; }
+  plot();
+  document.getElementById('lab0').innerHTML=`남은 스텝이 많아지면 위치 게인 → <b style="color:var(--q)">${fmt(Ks[0][0][0],2)}</b>, 속도 게인 → <b style="color:var(--hot)">${fmt(Ks[0][0][1],2)}</b>로 <b>수렴</b> — 이 고정값이 LQR 게인.`;
+})();
+
+// ===== STEP 1: LQR balances nonlinear cartpole =====
+(function(){ const cp=OC.PLANTS.cartpole(); const n=4; const dt=0.02;
+  // 수치 선형화(직립 근처) → 이산 → dlqr
+  function jac(){ const x0=[0,0,0,0],u0=[0]; const f0=cp.f(x0,u0); const e=1e-5;
+    const Ac=Array.from({length:n},()=>new Array(n).fill(0)); for(let j=0;j<n;j++){ const xp=x0.slice(); xp[j]+=e; const fp=cp.f(xp,u0); for(let i=0;i<n;i++)Ac[i][j]=(fp[i]-f0[i])/e; }
+    const Bc=Array.from({length:n},()=>new Array(1).fill(0)); { const up=[u0[0]+e]; const fp=cp.f(x0,up); for(let i=0;i<n;i++)Bc[i][0]=(fp[i]-f0[i])/e; }
+    return {Ac,Bc}; }
+  const {Ac,Bc}=jac(); const {A,B}=OC.discretize(Ac,Bc,dt);
+  const Q=[[1,0,0,0],[0,1,0,0],[0,0,10,0],[0,0,0,1]],R=[[0.2]]; const {K}=OC.dlqr(A,B,Q,R);
+  const W=440,H=200; let x=[0,0,0.18,0],timer=null,lastU=0;
+  function draw(){ const cx=W/2 + x[0]/3*(W*0.32); const cy=H-46; const L=70; const px=cx+Math.sin(x[2])*L, py=cy-Math.cos(x[2])*L;
+    let s=`<line x1="20" y1="${cy+14}" x2="${W-20}" y2="${cy+14}" stroke="var(--line)" stroke-width="2"/>`;
+    s+=`<line x1="${(W/2).toFixed(1)}" y1="${cy-2}" x2="${(W/2).toFixed(1)}" y2="${cy+30}" stroke="var(--faint)" stroke-dasharray="3 3"/>`;
+    s+=`<rect x="${(cx-26).toFixed(1)}" y="${(cy).toFixed(1)}" width="52" height="22" rx="5" fill="var(--q)"/>`;
+    s+=`<line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="var(--hot)" stroke-width="5" stroke-linecap="round"/><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="7" fill="var(--hot)"/>`;
+    document.getElementById('s1').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+    document.getElementById('lab1').innerHTML=`막대 기울기 <b style="color:${Math.abs(x[2])<0.05?'var(--good)':'var(--hot)'}">${fmt(x[2]*57.3,1)}°</b> · 카트 위치 ${fmt(x[0],2)} · 미는 힘 ${fmt(lastU,1)} — ${Math.abs(x[2])<0.04&&Math.abs(x[0])<0.1?'<b style="color:var(--good)">안정</b>':'잡는 중'}`; }
+  function stepN(){ for(let k=0;k<2;k++){ const u=[-(K[0][0]*x[0]+K[0][1]*x[1]+K[0][2]*x[2]+K[0][3]*x[3])]; lastU=u[0]; x=OC.rk4(cp.f,x,u,dt); } draw(); }
+  function go(){ if(timer)clearInterval(timer); timer=setInterval(stepN,30); }
+  document.getElementById('go1').onclick=go;
+  document.getElementById('kick1').onclick=()=>{ x[3]+=2.2; if(!timer)go(); };
+  document.getElementById('rst1').onclick=()=>{ if(timer){clearInterval(timer);timer=null;} x=[0,0,0.18,0]; draw(); };
+  draw();
+})();
+
+// ===== STEP 2: hand-tune gains vs LQR (double integrator) =====
+(function(){ const W=440,H=190; const dt=0.1; const {A,B}=OC.discretize(OC.PLANTS.doubleInt.Ac,OC.PLANTS.doubleInt.Bc,dt);
+  const Q=[[1,0],[0,0.3]],R=[[0.3]]; const {K:Klqr}=OC.dlqr(A,B,Q,R); const total=90;
+  let k1=0.7,k2=0.5;
+  function sim(a,b){ let x=[-2,0],j=0,hist=[x[0]],bad=false; for(let t=0;t<total;t++){ const u=-(a*x[0]+b*x[1]); x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,[u])); hist.push(x[0]); j+=Q[0][0]*x[0]*x[0]+Q[1][1]*x[1]*x[1]+R[0][0]*u*u; if(Math.abs(x[0])>40)bad=true; } return {hist,J:bad?Infinity:j}; }
+  const Jlqr=sim(Klqr[0][0],Klqr[0][1]).J;
+  function plot(hist){ const padB=14,padT=8; const ymin=-2.4,ymax=1.2; const xx=i=>8+i/total*(W-14); const yy=v=>H-padB-(v-ymin)/(ymax-ymin)*(H-padB-padT);
+    let s=`<line x1="8" y1="${yy(0)}" x2="${W-6}" y2="${yy(0)}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+    let d=''; hist.forEach((v,i)=>{ const yv=clamp(v,ymin,ymax); d+=(i?'L':'M')+xx(i).toFixed(1)+' '+yy(yv).toFixed(1)+' '; }); s+=`<path d="${d}" fill="none" stroke="var(--v)" stroke-width="2.5"/>`;
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+  function render(){ const r=sim(k1,k2); document.getElementById('s2').innerHTML=plot(r.hist);
+    const atLQR=Math.abs(k1-Klqr[0][0])<0.06&&Math.abs(k2-Klqr[0][1])<0.06;
+    const jtxt=r.J===Infinity?'<b style="color:var(--hot)">발산</b>':`<b>${fmt(r.J,1)}</b>`;
+    document.getElementById('lab2').innerHTML=`게인(위치 ${fmt(k1,2)}, 속도 ${fmt(k2,2)}) · 비용 J ${jtxt} ${atLQR?'· <b style="color:var(--good)">= LQR 최적!</b>':`(LQR 최적 J <b style="color:var(--good)">${fmt(Jlqr,1)}</b>)`}`; }
+  document.getElementById('k1').addEventListener('input',e=>{k1=+e.target.value;render();});
+  document.getElementById('k2').addEventListener('input',e=>{k2=+e.target.value;render();});
+  document.getElementById('goL').onclick=()=>{ k1=Math.round(Klqr[0][0]/0.05)*0.05; k2=Math.round(Klqr[0][1]/0.05)*0.05; document.getElementById('k1').value=k1; document.getElementById('k2').value=k2; render(); };
+  render();
+})();
+
+// ===== STEP 3: summary =====
+(function(){ const W=440,H=150;
+  let s=`<text x="${W/2}" y="22" fill="var(--ink)" font-size="13" font-family="monospace" text-anchor="middle">LQR = 비용에서 게인으로</text>`;
+  const items=[['📐','모델+비용','선형 + 2차식'],['🥣','타원 그릇','남은비용 지도'],['➡️','u = −Kx','고정 게인 한 줄']];
+  items.forEach((it,i)=>{ const x=14+i*140; s+=`<rect x="${x}" y="40" width="126" height="74" rx="12" fill="var(--panel-2)" stroke="var(--line)"/><text x="${x+63}" y="66" font-size="20" text-anchor="middle">${it[0]}</text><text x="${x+63}" y="88" fill="var(--ink)" font-size="12" font-family="monospace" text-anchor="middle" font-weight="700">${it[1]}</text><text x="${x+63}" y="103" fill="var(--q)" font-size="9.5" font-family="monospace" text-anchor="middle">${it[2]}</text>`;
+    if(i<2)s+=`<text x="${x+133}" y="80" fill="var(--faint)" font-size="16" text-anchor="middle">→</text>`; });
+  s+=`<text x="${W/2}" y="138" fill="var(--hot)" font-size="11" font-family="monospace" text-anchor="middle">단, 제약(입력 한계·안전선)은 못 다뤄요 → MPC</text>`;
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+  document.getElementById('lab3').innerHTML=`"무엇을 얼마나 신경 쓸까"(Q·R)만 정하면 게인은 공식이 줘요. 그 두 손잡이를 다음 장에서.`;
+})();
+</script>
+</body>
+</html>

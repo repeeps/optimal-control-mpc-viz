@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>05 · cost-to-go — 최적제어·MPC, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 3 · 한 번에 푸는 해 — LQR · CH 05</div>
+    <h1>끝에서 거꾸로 — 남은 비용 지도</h1>
+    <p class="intro">N수 입력을 통째로 푸는 건 변수가 많아 막막해요. 그런데 <b>거꾸로</b> 생각하면 쉬워져요. <b>"지금 이 상태에서 끝까지 최선을 다하면 앞으로 들 비용"</b>을 모든 상태마다 적어 둔 <b>지도</b>가 있다고 해 봐요(이걸 <b>남은 비용 = cost-to-go</b>라 해요). 이 지도만 있으면, 매 순간 <b>"한 발 뒤 비용이 가장 적은 곳"</b>으로 가면 그게 곧 최적이에요. 그리고 이 지도는 <b>끝에서부터 한 칸씩 거슬러</b> 칠하면 만들어져요 — 이게 <b>동적계획</b>이고, 다음 장 LQR의 비밀이에요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 남은 비용이란</button>
+    <button data-s="1">01 · 끝에서 거꾸로 칠하기</button>
+    <button data-s="2">02 · 지도를 따라 내려가기</button>
+    <button data-s="3">03 · 이게 동적계획</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — The Cost-to-Go Map</span>
+    <h2>모든 상태에 "남은 비용"을 적어 둔 지도</h2>
+    <p class="lead">가로축은 <b>위치</b>, 세로축은 <b>속도</b> — 한 점이 하나의 <b>상태</b>예요. 각 점의 색은 <b>"거기서 출발해 목표(가운데)로 최선을 다해 갈 때 앞으로 들 비용"</b>이에요. <b style="color:#2557d6">파랑(낮음)</b>은 목표 근처라 거의 안 들고, <b style="color:#e0484a">빨강(높음)</b>은 멀고 빨라서 많이 들죠. <b>위치·속도</b>를 옮겨 보며 그 상태의 남은 비용을 읽어 보세요 — 가운데로 갈수록 골짜기처럼 낮아져요.</p>
+    <div class="ctl"><label>위치</label><input type="range" id="px0" min="-3" max="3" step="0.1" value="-2.2"><label>속도</label><input type="range" id="pv0" min="-3" max="3" step="0.1" value="1.2"></div>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 이 지도는 <b>골짜기(그릇)</b> 모양 — 가운데(목표)가 바닥. 멀수록 가팔라요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Paint It Backward</span>
+    <h2>끝에서부터 한 칸씩 거슬러 칠한다</h2>
+    <p class="lead">지도는 어떻게 만들까요? <b>맨 끝</b>(목표 시점)에서 시작해요 — 거기선 "남은 비용 = 지금 벗어난 정도"뿐이라 좁고 얕은 그릇이죠. 거기서 <b>한 스텝 거슬러</b> 올라가면 "한 스텝 더 일찍 출발해도 최선을 다하면 들 비용"을 알게 돼요. 이렇게 <b>거꾸로</b> 한 칸씩 쌓으면 골짜기가 점점 <b>넓고 깊게</b> 차올라, 더 먼 미래까지 아는 완전한 지도가 돼요. <b>거슬러 올라간 스텝 수</b>를 늘려 보세요.</p>
+    <div class="ctl"><label>거슬러 올라간 스텝 수</label><input type="range" id="k1" min="1" max="60" step="1" value="4"><button class="btn play" id="go1">▶ 자동 거슬러</button></div>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 충분히 거슬러 오르면 지도가 <b>더 안 변해요</b>(수렴). 그때부터는 "어디서 출발하든" 같은 지도 = LQR의 안정 지도.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Descend the Map</span>
+    <h2>지도만 있으면 — 골짜기를 따라 내려가면 최적</h2>
+    <p class="lead">완성된 지도가 있으면 계획이 필요 없어요. 매 순간 <b>"남은 비용(지도값)이 가장 낮아지는 쪽"</b>으로 한 발 내디디면, 그게 바로 최적의 길이에요 — 골짜기를 굴러 내려가듯. <b>출발점</b>을 바꿔 보세요. 어디서 시작하든 같은 지도를 따라 <b>바닥(목표)</b>으로 흘러내려요. 멀고 빠른 곳에서 출발하면 크게 휘어 돌아오죠.</p>
+    <div class="ctl"><label>출발 위치</label><input type="range" id="sx2" min="-2.8" max="2.8" step="0.1" value="-2.5"><label>출발 속도</label><input type="range" id="sv2" min="-2.8" max="2.8" step="0.1" value="0.8"><button class="btn play" id="go2">▶ 굴러 내려가기</button></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ "지도를 따라 내려간다" = 매 순간 최적 입력을 안다. 굳이 N수를 통째로 안 풀어도 돼요.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — This Is Dynamic Programming</span>
+    <h2>정리 — 끝에서 거꾸로 = 동적계획</h2>
+    <p class="lead">방금 한 일이 <b>동적계획(DP)</b>이에요. ① 막막한 "N수 통째 최적화"를, ② "각 상태의 <b>남은 비용</b>"이라는 지도 문제로 바꾸고, ③ 그 지도를 <b>끝에서 거꾸로</b> 한 칸씩 칠했죠. 지도가 있으면 최적 입력은 "골짜기 내려가기"로 즉시 나와요. 다음 장의 핵심: 우리 문제(2차식 비용+선형 모델)에선 이 지도가 항상 <b>매끄러운 타원 그릇</b>이고, 그래서 최적 입력이 <b>u = −K·(상태)</b>라는 <b>딱 한 줄</b>로 굳어요 — 그게 <b>LQR</b>.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 타원 그릇 → 한 줄 공식. 다음 → <a href="06-lqr.html" style="color:var(--q);font-weight:700">CH 06 · LQR — 비용만 정하면 게인이 한 번에</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · cost-to-go·동적계획 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '05 · cost-to-go');
+VZ.setupStepper();
+const OC=VZ.OC, clamp=VZ.clamp, fmt=VZ.fmt;
+const dt=0.1; const {A,B}=OC.discretize(OC.PLANTS.doubleInt.Ac,OC.PLANTS.doubleInt.Bc,dt);
+const Q=[[1,0],[0,0.3]], R=[[0.3]]; const NH=60;
+const {Ks,Ps}=OC.finiteLQ(A,B,Q,R,Q,NH);   // Ps[N]=종단, Ps[N-k]=k스텝 남았을 때
+const Pconv=Ps[0];                          // 수렴(가장 많이 거슬러 오른) 지도
+const X0=-3,X1=3,Y0=-3,Y1=3, NX=30,NY=24;
+function Vof(P,x,y){ return P[0][0]*x*x + 2*P[0][1]*x*y + P[1][1]*y*y; }
+const VMAX=Vof(Pconv,X1,Y1);                // 색 정규화 기준(수렴 지도 모서리)
+function col(t){ t=clamp(t,0,1); const h=222-222*t; return `hsl(${h.toFixed(0)},68%,${(34+t*20).toFixed(0)}%)`; }
+// 상태→픽셀
+function mapxy(W,H,x,y){ const padL=8,padR=8,padT=8,padB=8; return [padL+(x-X0)/(X1-X0)*(W-padL-padR), H-padB-(y-Y0)/(Y1-Y0)*(H-padB-padT)]; }
+function heat(W,H,P,extra){ const padL=8,padR=8,padT=8,padB=8; const cw=(W-padL-padR)/NX, ch=(H-padT-padB)/NY; let s='';
+  for(let i=0;i<NX;i++)for(let j=0;j<NY;j++){ const x=X0+(i+0.5)/NX*(X1-X0), y=Y0+(j+0.5)/NY*(Y1-Y0);
+    const v=Vof(P,x,y); const px=padL+i*cw, py=H-padB-(j+1)*ch; s+=`<rect x="${px.toFixed(1)}" y="${py.toFixed(1)}" width="${(cw+0.6).toFixed(1)}" height="${(ch+0.6).toFixed(1)}" fill="${col(v/VMAX)}"/>`; }
+  // 목표(가운데) 표시
+  const [cx,cy]=mapxy(W,H,0,0); s+=`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#fff" stroke="#0b1020" stroke-width="1.5"/>`;
+  s+=`<text x="12" y="${H-10}" fill="#cdd6f4" font-size="10" font-family="monospace">위치 →</text><text x="12" y="18" fill="#cdd6f4" font-size="10" font-family="monospace">↑ 속도</text>`;
+  if(extra)s+=extra(mapxy.bind(null,W,H));
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+
+// ===== STEP 0: read cost-to-go at a state =====
+(function(){ const W=440,H=240; let px=-2.2,pv=1.2;
+  function render(){ const ex=(mp)=>{ const [mx,my]=mp(px,pv); return `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="6" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="2.5" fill="#fff"/>`; };
+    document.getElementById('s0').innerHTML=heat(W,H,Pconv,ex);
+    const v=Vof(Pconv,px,pv); const lvl=v/VMAX;
+    document.getElementById('lab0').innerHTML=`상태(위치 ${fmt(px,1)}, 속도 ${fmt(pv,1)}) · 남은 비용 <b style="color:${col(lvl)}">${fmt(v,1)}</b> — ${lvl<0.08?'<b>목표 근처</b>, 거의 안 듦':lvl>0.5?'<b>멀고 빨라</b> 비용 큼':'중간'}.`; }
+  document.getElementById('px0').addEventListener('input',e=>{px=+e.target.value;render();});
+  document.getElementById('pv0').addEventListener('input',e=>{pv=+e.target.value;render();});
+  render();
+})();
+
+// ===== STEP 1: backward sweep grows the bowl =====
+(function(){ const W=440,H=240; let k=4,timer=null;
+  function render(){ const P=Ps[Math.max(0,NH-k)];
+    document.getElementById('s1').innerHTML=heat(W,H,P);
+    const corner=Vof(P,X1,Y1); const conv=k>=40;
+    document.getElementById('lab1').innerHTML=`거슬러 올라간 스텝 ${k} · 모서리 남은비용 <b>${fmt(corner,1)}</b> (수렴값 ${fmt(VMAX,1)}) — ${k<=3?'끝 근처: 좁고 얕은 그릇':conv?'<b style="color:var(--good)">거의 수렴</b> — 더 거슬러도 그대로':'점점 넓고 깊어짐'}.`; }
+  function go(){ if(timer)clearInterval(timer); k=1; document.getElementById('k1').value=1; render(); timer=setInterval(()=>{ k+=2; if(k>=60){k=60;clearInterval(timer);timer=null;} document.getElementById('k1').value=k; render(); },80); }
+  document.getElementById('k1').addEventListener('input',e=>{ if(timer){clearInterval(timer);timer=null;} k=+e.target.value; render(); });
+  document.getElementById('go1').onclick=go;
+  render();
+})();
+
+// ===== STEP 2: descend the converged map =====
+(function(){ const W=440,H=240; let sx=-2.5,sv=0.8,timer=null,traj=[];
+  const Kc=Ks[0]; // 수렴 게인
+  function fulltraj(x0){ let x=x0.slice(); const p=[[x[0],x[1]]]; for(let t=0;t<70;t++){ const u=-(Kc[0][0]*x[0]+Kc[0][1]*x[1]); x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,[u])); p.push([x[0],x[1]]); if(Math.hypot(x[0],x[1])<0.05)break; } return p; }
+  function render(){ const full=fulltraj([sx,sv]); const shown=timer?traj:full;
+    const ex=(mp)=>{ let d=''; shown.forEach((p,i)=>{ const [X,Y]=mp(p[0],p[1]); d+=(i?'L':'M')+X.toFixed(1)+' '+Y.toFixed(1)+' '; });
+      let s=`<path d="${d}" fill="none" stroke="#fff" stroke-width="2.4"/>`; if(shown.length){ const [hx,hy]=mp(shown[shown.length-1][0],shown[shown.length-1][1]); s+=`<circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="4" fill="#fff"/>`; } const [sx0,sy0]=mp(sx,sv); s+=`<circle cx="${sx0.toFixed(1)}" cy="${sy0.toFixed(1)}" r="3.5" fill="none" stroke="var(--hot)" stroke-width="2"/>`; return s; };
+    document.getElementById('s2').innerHTML=heat(W,H,Pconv,ex);
+    document.getElementById('lab2').innerHTML=`출발(위치 ${fmt(sx,1)}, 속도 ${fmt(sv,1)}) · 남은비용 <b>${fmt(Vof(Pconv,sx,sv),1)}</b> → 지도를 따라 골짜기 바닥(목표)으로 흘러내려요.`; }
+  function go(){ if(timer)clearInterval(timer); const full=fulltraj([sx,sv]); traj=[full[0]]; let i=1; render(); timer=setInterval(()=>{ traj.push(full[i]); i++; render(); if(i>=full.length){clearInterval(timer);timer=null;} },45); }
+  document.getElementById('sx2').addEventListener('input',e=>{ if(timer){clearInterval(timer);timer=null;} sx=+e.target.value; render(); });
+  document.getElementById('sv2').addEventListener('input',e=>{ if(timer){clearInterval(timer);timer=null;} sv=+e.target.value; render(); });
+  document.getElementById('go2').onclick=go;
+  render();
+})();
+
+// ===== STEP 3: summary =====
+(function(){ const W=440,H=160;
+  let s=`<text x="${W/2}" y="22" fill="var(--ink)" font-size="13" font-family="monospace" text-anchor="middle">동적계획 = 막막한 문제를 지도로</text>`;
+  const items=[['🧩','N수 통째','막막'],['🗺️','남은비용 지도','끝에서 거꾸로'],['⬇️','골짜기 내려가기','즉시 최적']];
+  items.forEach((it,i)=>{ const x=14+i*140; s+=`<rect x="${x}" y="40" width="126" height="78" rx="12" fill="var(--panel-2)" stroke="var(--line)"/><text x="${x+63}" y="68" font-size="22" text-anchor="middle">${it[0]}</text><text x="${x+63}" y="90" fill="var(--ink)" font-size="12" font-family="monospace" text-anchor="middle" font-weight="700">${it[1]}</text><text x="${x+63}" y="106" fill="var(--q)" font-size="9.5" font-family="monospace" text-anchor="middle">${it[2]}</text>`;
+    if(i<2)s+=`<text x="${x+133}" y="82" fill="var(--faint)" font-size="16" text-anchor="middle">→</text>`; });
+  s+=`<text x="${W/2}" y="142" fill="var(--good)" font-size="11.5" font-family="monospace" text-anchor="middle">선형+2차식이면 → 지도는 타원 그릇 → u=−Kx (다음 장)</text>`;
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+  document.getElementById('lab3').innerHTML=`"끝에서 거꾸로 칠하기" 한 가지로 최적제어가 풀려요. 그 우아한 결정판이 <b>LQR</b>.`;
+})();
+</script>
+</body>
+</html>
