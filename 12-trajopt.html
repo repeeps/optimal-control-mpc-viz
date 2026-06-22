@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12 · 궤적최적화 — 최적제어·MPC, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+  .row{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  @media(max-width:560px){.row{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 5 · 비선형·현실·너머 · CH 12</div>
+    <h1>동역학으로 빚은 움직임 — 궤적최적화</h1>
+    <p class="intro">지금까지는 <b>선형</b> 시스템이었어요(LQR의 매끈한 그릇). 하지만 로봇·드론·로켓의 진짜 동역학은 <b>비선형</b>이에요 — 진자의 중력은 각도에 따라 <b>sin</b>으로 휘어, 어느 한 곳에서 만든 고정 게인이 멀리서는 안 통하죠. 게다가 힘엔 <b>한계</b>가 있어요. 거꾸로 선 진자를 <b>아래에서 위로 세우는</b> 스윙업이 대표적이에요: 위로 <b>올리는</b> 건 기세로 되지만 <b>위에서 딱 멈추는</b> 건 어려워요. 해법은 <b>"언제 얼마나 밀고 당길지" 전체 입력 순서를 비선형 동역학에 통과시켜 최적화</b>하는 것 — <b>궤적최적화</b>예요. 그 실전 방법이 <b>iLQR</b>(반복 LQR)이고요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 올리긴 쉬워도 멈추긴 어렵다</button>
+    <button data-s="1">01 · 궤적 전체를 최적화</button>
+    <button data-s="2">02 · 반복해서 편다 — iLQR</button>
+    <button data-s="3">03 · 정리</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Easy to Lift, Hard to Stop</span>
+    <h2>일정한 힘으로 밀면 — 위를 지나쳐 빙글</h2>
+    <p class="lead">아래로 늘어진 진자(아래=시작). 모터 힘엔 <b>한계</b>가 있어 수평으로 <b>가만히 들고 있을 수조차</b> 없어요(중력이 더 셈). 그래서 <b>일정한 힘</b>으로 밀면 기세로 위까지 올라가긴 하는데 — <b style="color:var(--hot)">위에서 멈추지 못하고 지나쳐 빙글빙글</b> 돌죠. "위로 올리기"와 "위에 정확히 세워 멈추기"는 전혀 다른 문제예요. 힘 크기를 바꿔 봐도 깔끔히 서지 않아요.</p>
+    <div class="ctl"><label>일정한 힘(토크)</label><input type="range" id="u0" min="0.8" max="4" step="0.1" value="1.8"><button class="btn play" id="go0">▶ 밀어 보기</button> <button class="btn" id="rst0">↺ 리셋</button></div>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 빨간 점선 = 위(목표). 일정한 힘은 위를 지나쳐 회전해요. "도착 + 정지"엔 정교한 계획이 필요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Optimize the Whole Trajectory</span>
+    <h2>밀고 당기는 순서 전체를 최적화하면</h2>
+    <p class="lead">궤적최적화는 묻습니다: <b>"비선형 동역학을 통과시켰을 때, 위에 정확히 서서 멈추게 하는 가장 효율적인 힘의 순서는?"</b> 그 답을 풀면 — 진자는 좌우로 <b>흔들며 기세를 모으고(펌핑)</b>, 마지막엔 <b style="color:var(--good)">위에 사뿐히 서서 멈춰요</b>. 힘 한계 안에서, 동역학을 거슬러 빚어낸 움직임이죠. ▶로 최적화된 스윙업을 보세요 — 단순히 밀어붙인 게 아니라 <b>계산된 안무</b>예요.</p>
+    <div class="ctl"><button class="btn play" id="go1">▶ 최적 스윙업</button> <button class="btn" id="rst1">↺ 리셋</button></div>
+    <div class="row"><div class="scene" id="s1a"></div><div class="scene" id="s1b"></div></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 왼쪽: 진자. 오른쪽: 최적화된 토크(한계선 안). 흔들어 기세를 모아 위에서 멈춰요.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Iterated LQR</span>
+    <h2>비선형을 반복해서 편다 — iLQR</h2>
+    <p class="lead">어떻게 풀까요? 비선형이라 LQR을 한 번에 못 써요. 대신 <b>iLQR</b>: ① 지금 궤적을 따라 <b>매 시점 그 자리에서 선형근사</b>(한 점이 아니라 궤적 <b>전체를</b> 따라), ② 그 위에서 LQR처럼 더 나은 입력을 구하고, ③ 궤적을 갱신 — 이걸 <b>반복</b>해요. 처음엔 엉성하게 흔들리던 궤적(힘=0 출발)이 반복마다 다듬어져 깔끔한 스윙업으로 수렴하죠. <b>반복 횟수</b>를 밀어 비용이 줄며 궤적이 펴지는 걸 보세요.</p>
+    <div class="ctl"><label>iLQR 반복</label><input type="range" id="it2" min="0" max="1" step="1" value="0"><button class="btn play" id="go2">▶ 반복 재생</button></div>
+    <div class="row"><div class="scene" id="s2a"></div><div class="scene" id="s2b"></div></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 왼쪽: 그 반복의 진자 궤적. 오른쪽: 반복에 따른 <b>비용 J</b> 감소. 선형근사를 반복하니 비선형이 풀려요.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Recap</span>
+    <h2>정리 — iLQR = 궤적을 따라 반복한 LQR</h2>
+    <p class="lead">선형 문제는 LQR이 한 번에 풀었죠(6장). 비선형은 <b>iLQR</b>이 풀어요 — <b>현재 궤적 둘레를 선형근사 → LQR로 개선 → 반복</b>. "한 점에서의 LQR"을 "궤적 전체를 따라가며" 한 셈이에요. 이게 로봇 점프·드론 곡예·로켓 착륙 같은 <b>큰 비선형 동작</b>을 계획하는 핵심 도구죠. 그리고 이걸 <b>매 스텝 다시 풀면</b>(후퇴지평) <b>비선형 MPC</b>가 돼요 — 카트폴 균형, 사족보행, 자율주행이 그렇게 돌아가요. 남은 현실 문제 하나 — 지금까지 <b>상태를 다 안다</b>고 가정했는데, 실제로는 <b>일부만, 잡음 섞여</b> 보여요. 그건 다음 장에서.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 안 보이는 상태를 채우기. 다음 → <a href="13-lqg.html" style="color:var(--q);font-weight:700">CH 13 · 따로 풀어도 되는 이유 — LQG</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · iLQR 스윙업 브라우저에서 실시간 최적화 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '12 · 궤적최적화');
+VZ.setupStepper();
+const clamp=VZ.clamp, fmt=VZ.fmt;
+// ===== 진자 동역학 (th=0 위/upright, 아래=π) =====
+const G=9.8,L=1,M=1,Bd=0.2, dt=0.05, N=110, UMAX=1.6;
+function f(x,u){ return [x[1], -(G/L)*Math.sin(x[0]) - Bd*x[1] + u/(M*L*L)]; }
+function step(x,u){ const k1=f(x,u),k2=f([x[0]+0.5*dt*k1[0],x[1]+0.5*dt*k1[1]],u),k3=f([x[0]+0.5*dt*k2[0],x[1]+0.5*dt*k2[1]],u),k4=f([x[0]+dt*k3[0],x[1]+dt*k3[1]],u);
+  return [x[0]+dt/6*(k1[0]+2*k2[0]+2*k3[0]+k4[0]), x[1]+dt/6*(k1[1]+2*k2[1]+2*k3[1]+k4[1])]; }
+const x0=[Math.PI,0];
+const qth=2,qw=0.1,r=0.05,qfth=200,qfw=20;
+function cost(X,U){ let J=0; for(let t=0;t<N;t++)J+=qth*X[t][0]*X[t][0]+qw*X[t][1]*X[t][1]+r*U[t]*U[t]; J+=qfth*X[N][0]*X[N][0]+qfw*X[N][1]*X[N][1]; return J; }
+function rollout(U){ let x=x0.slice(); const X=[x.slice()]; for(let t=0;t<N;t++){ const u=clamp(U[t],-UMAX,UMAX); x=step(x,u); X.push(x.slice()); } return X; }
+function fdAB(x,u){ const e=1e-5; const A=[[0,0],[0,0]],B=[0,0]; const f0=step(x,u);
+  for(let j=0;j<2;j++){ const xp=x.slice(); xp[j]+=e; const fp=step(xp,u); A[0][j]=(fp[0]-f0[0])/e; A[1][j]=(fp[1]-f0[1])/e; }
+  const fp=step(x,u+e); B[0]=(fp[0]-f0[0])/e; B[1]=(fp[1]-f0[1])/e; return {A,B}; }
+// iLQR — 스냅샷(여러 반복의 궤적) + 비용곡선 저장
+function runILQR(){ let U=new Array(N).fill(0); let X=rollout(U); let J=cost(X,U);
+  const snaps=[{X:X.map(s=>s.slice()),U:U.slice(),J,ci:0}]; const curve=[J]; const want=new Set([1,2,3,5,8,14,25,45,80]);
+  for(let it=0;it<90;it++){ let Vx=[2*qfth*X[N][0],2*qfw*X[N][1]]; let Vxx=[[2*qfth,0],[0,2*qfw]]; const kff=new Array(N),Kfb=new Array(N);
+    for(let t=N-1;t>=0;t--){ const {A,B}=fdAB(X[t],clamp(U[t],-UMAX,UMAX));
+      const Qx=[2*qth*X[t][0]+A[0][0]*Vx[0]+A[1][0]*Vx[1], 2*qw*X[t][1]+A[0][1]*Vx[0]+A[1][1]*Vx[1]];
+      const Qu=2*r*U[t]+B[0]*Vx[0]+B[1]*Vx[1];
+      const AtV=[[A[0][0]*Vxx[0][0]+A[1][0]*Vxx[1][0],A[0][0]*Vxx[0][1]+A[1][0]*Vxx[1][1]],[A[0][1]*Vxx[0][0]+A[1][1]*Vxx[1][0],A[0][1]*Vxx[0][1]+A[1][1]*Vxx[1][1]]];
+      const Qxx=[[2*qth+AtV[0][0]*A[0][0]+AtV[0][1]*A[1][0],AtV[0][0]*A[0][1]+AtV[0][1]*A[1][1]],[AtV[1][0]*A[0][0]+AtV[1][1]*A[1][0],2*qw+AtV[1][0]*A[0][1]+AtV[1][1]*A[1][1]]];
+      const VxxB=[Vxx[0][0]*B[0]+Vxx[0][1]*B[1],Vxx[1][0]*B[0]+Vxx[1][1]*B[1]];
+      const Qux=[B[0]*(Vxx[0][0]*A[0][0]+Vxx[0][1]*A[1][0])+B[1]*(Vxx[1][0]*A[0][0]+Vxx[1][1]*A[1][0]), B[0]*(Vxx[0][0]*A[0][1]+Vxx[0][1]*A[1][1])+B[1]*(Vxx[1][0]*A[0][1]+Vxx[1][1]*A[1][1])];
+      const Quu=2*r+B[0]*VxxB[0]+B[1]*VxxB[1]+1e-6; const k=-Qu/Quu, K=[-Qux[0]/Quu,-Qux[1]/Quu]; kff[t]=k; Kfb[t]=K;
+      Vx=[Qx[0]+K[0]*Quu*k+K[0]*Qu+Qux[0]*k, Qx[1]+K[1]*Quu*k+K[1]*Qu+Qux[1]*k];
+      Vxx=[[Qxx[0][0]+2*K[0]*Qux[0]+K[0]*Quu*K[0], Qxx[0][1]+K[0]*Qux[1]+Qux[0]*K[1]+K[0]*Quu*K[1]],[Qxx[1][0]+K[1]*Qux[0]+Qux[1]*K[0]+K[1]*Quu*K[0], Qxx[1][1]+2*K[1]*Qux[1]+K[1]*Quu*K[1]]]; }
+    let done=false; for(const a of [1,0.5,0.25,0.1,0.03]){ let xn=x0.slice(); const Xn=[xn.slice()],Un=new Array(N);
+      for(let t=0;t<N;t++){ const du=a*kff[t]+Kfb[t][0]*(xn[0]-X[t][0])+Kfb[t][1]*(xn[1]-X[t][1]); const u=clamp(U[t]+du,-UMAX,UMAX); Un[t]=u; xn=step(xn,u); Xn.push(xn.slice()); }
+      const Jn=cost(Xn,Un); if(Jn<J-1e-6){ U=Un; X=Xn; J=Jn; done=true; break; } }
+    curve.push(J); if(want.has(it+1)||!done)snaps.push({X:X.map(s=>s.slice()),U:U.slice(),J,ci:curve.length-1});
+    if(!done)break; }
+  snaps.push({X:X.map(s=>s.slice()),U:U.slice(),J,ci:curve.length-1}); return {snaps,curve,best:X,bestU:U}; }
+const ILQR = runILQR();
+
+// 진자 그리기 (th=0 위)
+function penSVG(W,H,th,goal,col){ const cx=W/2,cy=H/2+10,len=Math.min(W,H)*0.34; const px=cx+Math.sin(th)*len, py=cy-Math.cos(th)*len;
+  let s=`<circle cx="${cx}" cy="${cy}" r="3.5" fill="var(--faint)"/>`;
+  if(goal)s+=`<circle cx="${cx}" cy="${(cy-len).toFixed(1)}" r="6" fill="none" stroke="var(--hot)" stroke-width="1.6" stroke-dasharray="3 3"/>`;
+  s+=`<line x1="${cx}" y1="${cy}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="${col}" stroke-width="5" stroke-linecap="round"/><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="9" fill="${col}"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+function torqueSVG(W,H,U,upto){ const padB=16,padT=10,padL=8; const ym=UMAX*1.2; const xx=i=>padL+i/N*(W-padL-6); const yy=v=>H-padB-(v+ym)/(2*ym)*(H-padB-padT);
+  let s=`<line x1="${padL}" y1="${yy(0)}" x2="${W-6}" y2="${yy(0)}" stroke="var(--line)"/>`;
+  s+=`<line x1="${padL}" y1="${yy(UMAX)}" x2="${W-6}" y2="${yy(UMAX)}" stroke="var(--hot)" stroke-dasharray="4 3" opacity="0.7"/><line x1="${padL}" y1="${yy(-UMAX)}" x2="${W-6}" y2="${yy(-UMAX)}" stroke="var(--hot)" stroke-dasharray="4 3" opacity="0.7"/>`;
+  const sh=U.slice(0,(upto==null?N:Math.min(upto,N))); let d=''; sh.forEach((v,i)=>d+=(i?'L':'M')+xx(i).toFixed(1)+' '+yy(clamp(v,-ym,ym)).toFixed(1)+' '); s+=`<path d="${d}" fill="none" stroke="var(--q)" stroke-width="2.2"/>`;
+  s+=`<text x="${padL+2}" y="12" fill="var(--muted)" font-size="9" font-family="monospace">토크 (±한계) / 시간 →</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+function curveSVG(W,H,curve,upto){ const padB=16,padT=10,padL=26; const mx=Math.max(...curve),mn=Math.min(...curve); const n=curve.length; const xx=i=>padL+i/(n-1)*(W-padL-8); const yy=v=>H-padB-(v-mn)/(mx-mn+1e-9)*(H-padB-padT);
+  let s=''; let d=''; const sh=Math.min(upto==null?n:upto+1,n); for(let i=0;i<sh;i++)d+=(i?'L':'M')+xx(i).toFixed(1)+' '+yy(curve[i]).toFixed(1)+' '; s+=`<path d="${d}" fill="none" stroke="var(--good)" stroke-width="2.4"/>`;
+  if(sh>0)s+=`<circle cx="${xx(sh-1).toFixed(1)}" cy="${yy(curve[sh-1]).toFixed(1)}" r="3.5" fill="var(--good)"/>`;
+  s+=`<text x="2" y="${padT+8}" fill="var(--faint)" font-size="9" font-family="monospace">J</text><text x="${W-8}" y="${H-4}" fill="var(--faint)" font-size="9" font-family="monospace" text-anchor="end">반복 →</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+function wrap(a){ while(a>Math.PI)a-=2*Math.PI; while(a<-Math.PI)a+=2*Math.PI; return a; }
+
+// ===== STEP 0: constant torque overshoots =====
+(function(){ const W=300,H=220; let u0=1.8,timer=null,i=0,traj=[];
+  function build(){ let x=x0.slice(); traj=[x.slice()]; for(let t=0;t<240;t++){ x=step(x,-u0); traj.push(x.slice()); } }
+  function frame(){ const th=traj[Math.min(i,traj.length-1)][0]; document.getElementById('s0').innerHTML=penSVG(W,H,th,true,'var(--hot)');
+    const spins=Math.abs(traj[traj.length-1][1])>1.0; document.getElementById('lab0').innerHTML= i>=traj.length-1?`끝: |각속도| ${fmt(Math.abs(traj[traj.length-1][1]),1)} — ${spins?'<b style="color:var(--hot)">위를 지나쳐 빙글빙글 (멈추지 못함)</b>':'멈추지 못하고 흔들림'}.`:`일정한 힘 ${fmt(u0,1)}로 미는 중…`; }
+  function build_render(){ build(); i=traj.length-1; frame(); }
+  function go(){ if(timer)clearInterval(timer); build(); i=0; frame(); timer=setInterval(()=>{i++;frame();if(i>=traj.length-1){clearInterval(timer);timer=null;}},28); }
+  document.getElementById('u0').addEventListener('input',e=>{u0=+e.target.value;build_render();});
+  document.getElementById('go0').onclick=go; document.getElementById('rst0').onclick=build_render; build_render();
+})();
+// ===== STEP 1: optimal swing-up =====
+(function(){ const W=210,H=210,TW=210; const X=ILQR.best,U=ILQR.bestU; let timer=null,i=0;
+  function frame(){ const th=X[Math.min(i,N)][0]; const up=i>=N&&Math.abs(wrap(X[N][0]))<0.2&&Math.abs(X[N][1])<0.5;
+    document.getElementById('s1a').innerHTML=penSVG(W,H,th,true,up?'var(--good)':'var(--q)');
+    document.getElementById('s1b').innerHTML=torqueSVG(TW,H,U,i);
+    document.getElementById('lab1').innerHTML= i>=N?`도착: 각도 <b style="color:var(--good)">${fmt(Math.abs(wrap(X[N][0]))*57.3,0)}°</b>(위=0), 각속도 <b style="color:var(--good)">${fmt(X[N][1],2)}</b> — 흔들어 올려 <b>위에서 (거의) 멈췄어요</b>.`:`스윙업 중 — 좌우로 기세를 모아요…`; }
+  function go(){ if(timer)clearInterval(timer); i=0; frame(); timer=setInterval(()=>{i++;frame();if(i>=N){clearInterval(timer);timer=null;}},32); }
+  document.getElementById('go1').onclick=go; document.getElementById('rst1').onclick=()=>{ if(timer){clearInterval(timer);timer=null;} i=N; frame(); };
+  i=N; frame();
+})();
+// ===== STEP 2: iLQR iterations =====
+(function(){ const W=210,H=210,TW=210; const snaps=ILQR.snaps; const sl=document.getElementById('it2'); sl.max=snaps.length-1;
+  let si=0,timer=null,pi=0;
+  function frameSnap(){ const sn=snaps[si]; document.getElementById('s2a').innerHTML=penSVG(W,H,sn.X[Math.min(pi,N)][0],true,'var(--v)');
+    document.getElementById('s2b').innerHTML=curveSVG(TW,H,ILQR.curve, sn.ci);
+    document.getElementById('lab2').innerHTML=`반복 ${si}/${snaps.length-1} · 비용 J <b>${fmt(sn.J,0)}</b> · 끝 각도 ${fmt(Math.abs(wrap(sn.X[N][0]))*57.3,0)}° — ${si===0?'<b style="color:var(--hot)">힘=0, 그냥 매달림</b>':si>=snaps.length-2?'<b style="color:var(--good)">수렴 — 깔끔한 스윙업</b>':'다듬는 중…'}`; }
+  function showSnap(){ if(timer){clearInterval(timer);timer=null;} pi=N; frameSnap(); }
+  // 재생: 각 스냅의 진자 궤적 애니메이션
+  function playSnap(){ if(timer)clearInterval(timer); pi=0; frameSnap(); timer=setInterval(()=>{pi++;frameSnap();if(pi>=N){clearInterval(timer);timer=null;}},30); }
+  sl.addEventListener('input',e=>{ si=+e.target.value; showSnap(); });
+  document.getElementById('go2').onclick=()=>{ // 반복을 차례로 훑으며 마지막 재생
+    if(timer)clearInterval(timer); let k=0; timer=setInterval(()=>{ si=k; sl.value=si; frameSnap(); k++; if(k>=snaps.length){clearInterval(timer);timer=null; playSnap();} },260); };
+  si=0; showSnap();
+})();
+// ===== STEP 3: summary =====
+(function(){ const W=440,H=150;
+  let s=`<text x="${W/2}" y="20" fill="var(--ink)" font-size="12.5" font-family="monospace" text-anchor="middle">iLQR — 궤적을 따라 반복한 LQR</text>`;
+  const items=[['📈','선형근사','궤적 전체 따라'],['⚙️','LQR 개선','더 나은 입력'],['🔄','반복','수렴까지']];
+  items.forEach((it,i)=>{ const x=14+i*140; s+=`<rect x="${x}" y="36" width="126" height="74" rx="12" fill="var(--panel-2)" stroke="var(--line)"/><text x="${x+63}" y="62" font-size="20" text-anchor="middle">${it[0]}</text><text x="${x+63}" y="84" fill="var(--ink)" font-size="12" font-family="monospace" text-anchor="middle" font-weight="700">${it[1]}</text><text x="${x+63}" y="100" fill="var(--q)" font-size="9.5" font-family="monospace" text-anchor="middle">${it[2]}</text>`;
+    if(i<2)s+=`<text x="${x+133}" y="76" fill="var(--faint)" font-size="15" text-anchor="middle">→</text>`; });
+  s+=`<text x="${W/2}" y="132" fill="var(--good)" font-size="11" font-family="monospace" text-anchor="middle">매 스텝 다시 풀면 → 비선형 MPC (로봇·드론·자율주행)</text>`;
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+  document.getElementById('lab3').innerHTML=`비선형도 "선형근사 + 반복"으로 풀려요. 단, 지금껏 <b>상태를 다 안다</b> 가정했죠 — 다음 장 LQG.`;
+})();
+</script>
+</body>
+</html>

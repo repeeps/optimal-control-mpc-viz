@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>14 · 너머에는 — 최적제어·MPC, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 5 · 비선형·현실·너머 · CH 14</div>
+    <h1>너머에는</h1>
+    <p class="intro">먼 길을 왔어요. <b>지금 오차에 반응</b>하는 PID에서 출발해, <b>미래를 내다보고(예측) 비용을 최소로(최적화) 만들고 첫 수만 두고 다시 계획(후퇴지평)</b>하는 데까지. <b>LQR</b>의 우아한 공식, <b>MPC</b>가 다루는 제약·재계획, 비선형의 <b>iLQR</b>, 못 보는 상태의 <b>추정(LQG)</b>까지 — 큰 그림을 손으로 만져 봤죠. 마지막으로 <b>우리가 온 길</b>을 한눈에 정리하고, 그 <b>너머</b>에 무엇이 있는지 — 실시간 계산의 도전, 학습 기반 제어, 그리고 이 모든 게 놓이는 <b>제어 스택</b>을 봐요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 우리가 온 길</button>
+    <button data-s="1">01 · 실시간 계산의 벽</button>
+    <button data-s="2">02 · 비선형·학습 기반</button>
+    <button data-s="3">03 · 제어 스택과 다음</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — The Road We Traveled</span>
+    <h2>반응에서 예측으로 — 한눈에</h2>
+    <p class="lead">우리가 쌓아 올린 개념의 사슬이에요. 각 단계를 <b>눌러</b> 한 줄 요약을 보세요 — PID의 한계에서 시작해, 예측의 두 재료(모델·비용)를 갖추고, LQR로 한 번에 풀고, MPC로 제약·재계획을 더하고, 비선형·추정까지. 하나하나가 앞의 한계를 메우며 자라났죠.</p>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 각 칸은 "앞 단계의 한계를 어떻게 넘었나"의 기록이에요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — The Real-Time Wall</span>
+    <h2>매 스텝, 제때 풀어야 한다</h2>
+    <p class="lead">MPC의 대가는 <b>계산</b>이에요. 매 스텝 최적화를 <b>다음 입력이 필요하기 전에</b> 끝내야 하죠 — 드론은 1초에 수백 번. 지평 N을 <b>늘리면</b> 성능은 좋아지지만 <b>계산이 무거워져</b> 마감을 못 지킬 수 있어요. <b>지평 N</b>을 밀어 "계획 품질 ↔ 계산 시간"의 줄다리기를 보세요. 현실에선 <b>따뜻한 시작(warm-start)·빠른 QP 솔버·미리 풀어 표로 저장(explicit MPC)·GPU</b>로 이 벽을 밀어내요.</p>
+    <div class="ctl"><label>지평 N</label><input type="range" id="N1" min="5" max="80" step="1" value="25"></div>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 마감(점선)을 넘으면 제때 못 푼다는 뜻. 빠른 솔버·warm-start가 같은 N을 마감 안으로 당겨요.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Nonlinear & Learning-Based</span>
+    <h2>모델을 풀까, 정책을 배울까</h2>
+    <p class="lead">두 갈래가 만나요. <b>MPC</b>는 <b>모델로 매 순간 미래를 풀어</b> 행동하고(계획적·제약에 강함·해석 가능), <b>강화학습(RL)</b>은 <b>경험으로 정책을 미리 배워</b> 즉답해요(빠른 실행·모델 없이도·일반화). 요즘은 둘을 <b>섞어요</b>: 학습한 <b>모델</b> 위에서 MPC를 돌리거나, MPC가 만든 좋은 궤적으로 <b>정책을 학습</b>하거나, 비선형 MPC로 <b>로봇·자율주행</b>을 굴리죠. 두 칸을 눌러 강점을 비교하세요.</p>
+    <div class="ctl"><button class="btn" id="bMpc">MPC(모델 풀기)</button> <button class="btn" id="bRl">RL(정책 배우기)</button></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 경쟁이 아니라 보완. "내다보며 풀기"와 "겪어서 배우기"가 만나는 게 현대 제어·로보틱스.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — The Control Stack</span>
+    <h2>정리 — 계획 → 최적제어 → PID</h2>
+    <p class="lead">실제 로봇·차량은 <b>한 층</b>으로 안 돌아가요. <b>위층(계획)</b>이 "어디로 갈지" 큰 경로를 정하고, <b>가운데(최적제어·MPC)</b>가 "그 경로를 제약 안에서 어떻게 따라갈지" 매 순간 풀고, <b>아래층(PID)</b>이 "모터를 그 명령에 맞춰" 빠르게 좇아요. 우리가 배운 최적제어·MPC는 이 <b>스택의 심장</b>이에요 — 위로는 계획과, 아래로는 PID와 손잡죠. 더 깊이 가려면: <b>제약 최적화(QP)</b>는 미적분 트랙, <b>칼만 필터·추정</b>은 상태추정 트랙, <b>정책 학습</b>은 강화학습 트랙, <b>PID 본체·튜닝</b>은 제어 트랙에서. 수식 없이 큰 그림을 잡았으니, 이제 어느 길로든 깊이 들어갈 수 있어요.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 처음으로 돌아가 <a href="00-intro.html" style="color:var(--q);font-weight:700">0번</a>을 다시 보거나, <a href="index.html" style="color:var(--q);font-weight:700">목차</a>에서 아무 장이나. 수고했어요!</p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 최적제어·MPC 한 바퀴 완주 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '14 · 너머');
+VZ.setupStepper();
+const fmt=VZ.fmt, clamp=VZ.clamp;
+
+// ===== STEP 0: roadmap, clickable =====
+(function(){ const W=440,H=240;
+  const nodes=[
+    {t:'PID',d:'지금 오차에 반응 — 미래·제약·튜닝을 못 다룸(1장).',c:'var(--hot)'},
+    {t:'예측',d:'앞유리로 운전 — 모델로 미래를 그리고 비용으로 고른다(2~4장).',c:'var(--q)'},
+    {t:'LQR',d:'선형+2차식이면 게인이 공식 — u=−Kx, Q·R로 의도 표현(5~7장).',c:'var(--v)'},
+    {t:'MPC',d:'제약을 다루고 매 스텝 다시 계획(후퇴지평) — 모델오차도 보정(8~11장).',c:'var(--good)'},
+    {t:'너머',d:'비선형 iLQR, 못 보는 상태의 추정(LQG), 그리고 학습·스택(12~14장).',c:'var(--pink)'}
+  ];
+  let sel=0;
+  function render(){ let s=''; const n=nodes.length; const gap=(W-40)/n;
+    for(let i=0;i<n-1;i++){ const x1=20+gap*(i+0.5),x2=20+gap*(i+1.5); s+=`<line x1="${x1}" y1="70" x2="${x2}" y2="70" stroke="var(--line)" stroke-width="2"/><text x="${(x1+x2)/2}" y="56" fill="var(--faint)" font-size="13" text-anchor="middle">→</text>`; }
+    nodes.forEach((nd,i)=>{ const cx=20+gap*(i+0.5); const on=i===sel; s+=`<g style="cursor:pointer" data-i="${i}" class="nd"><circle cx="${cx}" cy="70" r="${on?22:18}" fill="${on?nd.c:'var(--panel-2)'}" stroke="${nd.c}" stroke-width="2"/><text x="${cx}" y="74" fill="${on?'#0b1020':nd.c}" font-size="11" font-family="monospace" font-weight="700" text-anchor="middle">${nd.t}</text></g>`; });
+    s+=`<rect x="20" y="120" width="${W-40}" height="96" rx="12" fill="var(--panel-2)" stroke="${nodes[sel].c}"/><text x="36" y="148" fill="${nodes[sel].c}" font-size="14" font-family="monospace" font-weight="700">${nodes[sel].t}</text><foreignObject x="36" y="158" width="${W-72}" height="50"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#cdd6f4;font-size:12px;font-family:monospace;line-height:1.5">${nodes[sel].d}</div></foreignObject>`;
+    document.getElementById('s0').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+    document.querySelectorAll('#s0 .nd').forEach(g=>g.addEventListener('click',()=>{ sel=+g.dataset.i; render(); }));
+    document.getElementById('lab0').innerHTML=`<b style="color:${nodes[sel].c}">${nodes[sel].t}</b> — ${nodes[sel].d}`; }
+  render();
+})();
+
+// ===== STEP 1: horizon vs compute (real-time wall) =====
+(function(){ const W=440,H=200; let N=25; const DEADLINE=100; // ms 마감(가정)
+  function compMs(n){ return 0.06*n*n + 0.5*n + 2; } // QP ~ O(N²) 가정(설명용)
+  function render(){ const ms=compMs(N); const padL=40,padB=24,padT=12; const xx=v=>padL+(v-5)/75*(W-padL-10); const maxMs=compMs(80); const yy=v=>H-padB-v/maxMs*(H-padB-padT);
+    let s=''; for(const gv of [0,DEADLINE]){ s+=`<line x1="${padL}" y1="${yy(gv)}" x2="${W-10}" y2="${yy(gv)}" stroke="${gv?'var(--hot)':'var(--line)'}" stroke-dasharray="${gv?'5 3':'2 2'}"/>`; if(gv)s+=`<text x="${W-12}" y="${yy(gv)-4}" fill="var(--hot)" font-size="9" font-family="monospace" text-anchor="end">계산 마감</text>`; }
+    let d=''; for(let n=5;n<=80;n++)d+=(n===5?'M':'L')+xx(n).toFixed(1)+' '+yy(compMs(n)).toFixed(1)+' '; s+=`<path d="${d}" fill="none" stroke="var(--q)" stroke-width="2.4"/>`;
+    const cx=xx(N),cy=yy(ms); s+=`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="${ms>DEADLINE?'var(--hot)':'var(--good)'}"/>`;
+    s+=`<text x="6" y="${padT+8}" fill="var(--faint)" font-size="9" font-family="monospace">계산(ms)</text><text x="${W-10}" y="${H-6}" fill="var(--faint)" font-size="9" font-family="monospace" text-anchor="end">지평 N →</text>`;
+    document.getElementById('s1').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+    const ok=ms<=DEADLINE; document.getElementById('lab1').innerHTML=`지평 N=${N} · 한 스텝 계산 ≈ <b style="color:${ok?'var(--good)':'var(--hot)'}">${fmt(ms,0)}ms</b> ${ok?'(마감 안 — 실시간 가능)':'<b style="color:var(--hot)">마감 초과 — 제때 못 풀어요</b>'} · 품질↑ 비용↑의 줄다리기`; }
+  document.getElementById('N1').addEventListener('input',e=>{N=+e.target.value;render();});
+  render();
+})();
+
+// ===== STEP 2: MPC vs RL compare =====
+(function(){ const W=440,H=200; let sel='mpc';
+  const data={ mpc:{t:'MPC — 모델을 매 순간 푼다',c:'var(--q)',pros:['미래를 내다본 계획적 행동','제약(한계·안전)에 강함','왜 그렇게 했는지 해석 가능','모델만 있으면 학습 불필요'],cons:['매 스텝 계산 무거움','정확한 모델이 필요']},
+    rl:{t:'RL — 경험으로 정책을 배운다',c:'var(--pink)',pros:['실행이 빠름(미리 학습된 정책)','모델 없이도 가능','복잡·접촉 많은 동작에 강함'],cons:['많은 학습 경험 필요','제약·안전 보장 어려움','왜 그랬는지 해석 어려움']} };
+  function render(){ const d=data[sel]; let s=`<rect x="14" y="12" width="${W-28}" height="30" rx="8" fill="var(--panel-2)" stroke="${d.c}"/><text x="${W/2}" y="32" fill="${d.c}" font-size="13" font-family="monospace" font-weight="700" text-anchor="middle">${d.t}</text>`;
+    s+=`<text x="28" y="62" fill="var(--good)" font-size="11" font-family="monospace" font-weight="700">강점</text>`; d.pros.forEach((p,i)=>{ s+=`<text x="28" y="${80+i*18}" fill="#cdd6f4" font-size="11" font-family="monospace">+ ${p}</text>`; });
+    const yb=80+d.pros.length*18+10; s+=`<text x="28" y="${yb}" fill="var(--hot)" font-size="11" font-family="monospace" font-weight="700">대가</text>`; d.cons.forEach((p,i)=>{ s+=`<text x="28" y="${yb+18+i*18}" fill="var(--muted)" font-size="11" font-family="monospace">− ${p}</text>`; });
+    document.getElementById('s2').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+    document.getElementById('lab2').innerHTML= sel==='mpc'?`<b style="color:var(--q)">MPC</b>: 내다보며 매 순간 푼다 — 계획적이고 제약에 강하지만 계산이 무거워요.`:`<b style="color:var(--pink)">RL</b>: 겪어서 미리 배운다 — 실행이 빠르고 모델이 없어도 되지만 안전 보장이 어려워요. <b>둘을 섞는 게 요즘 흐름.</b>`; }
+  document.getElementById('bMpc').onclick=()=>{sel='mpc';render();};
+  document.getElementById('bRl').onclick=()=>{sel='rl';render();};
+  render();
+})();
+
+// ===== STEP 3: control stack =====
+(function(){ const W=440,H=210;
+  const layers=[['🗺️','계획 (Planning)','어디로 갈지 — 경로·목표','var(--pink)','1~수 Hz'],['🎯','최적제어 · MPC','제약 안에서 어떻게 따라갈지','var(--good)','10~100 Hz'],['⚡','PID (저수준)','모터를 명령에 맞춰 빠르게','var(--q)','100~1000 Hz']];
+  let s=`<text x="${W/2}" y="20" fill="var(--ink)" font-size="12.5" font-family="monospace" text-anchor="middle">제어 스택 — 층층이 협력</text>`;
+  layers.forEach((l,i)=>{ const y=34+i*56; s+=`<rect x="40" y="${y}" width="${W-80}" height="46" rx="10" fill="var(--panel-2)" stroke="${l[3]}"/><text x="58" y="${y+30}" font-size="20">${l[0]}</text><text x="86" y="${y+22}" fill="${l[3]}" font-size="12.5" font-family="monospace" font-weight="700">${l[1]}</text><text x="86" y="${y+38}" fill="var(--muted)" font-size="9.5" font-family="monospace">${l[2]}</text><text x="${W-52}" y="${y+28}" fill="var(--faint)" font-size="9" font-family="monospace" text-anchor="end">${l[4]}</text>`;
+    if(i<2)s+=`<text x="${W/2}" y="${y+52}" fill="var(--faint)" font-size="13" text-anchor="middle">↓ 명령</text>`; });
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+  document.getElementById('lab3').innerHTML=`최적제어·MPC는 스택의 <b>심장</b> — 위로는 계획, 아래로는 PID와 손잡아요. 한 바퀴 완주를 축하해요! 🎉`;
+})();
+</script>
+</body>
+</html>
