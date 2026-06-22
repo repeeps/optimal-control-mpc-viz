@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>08 · 제약이라는 벽 — 최적제어·MPC, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+  .row{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  @media(max-width:560px){.row{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 4 · 현실의 벽 — MPC · CH 08</div>
+    <h1>제약이라는 벽</h1>
+    <p class="intro">LQR은 우아하지만 한 가지를 못 해요 — <b>"넘으면 안 되는 선"</b>을 다루지 못하죠. 엔진 추력엔 <b>최대치</b>가 있고(입력 포화), 고도는 <b>0 아래로 못</b> 가요(안전선). LQR은 게인이 시키는 대로 요구할 뿐, 한계에 부딪히면 <b>그냥 잘려서</b> 계획이 무너져요. <b>MPC</b>는 다릅니다 — 미래를 내다볼 때 <b>한계를 처음부터 계산에 넣어</b>, 한계 안에서 할 수 있는 최선의 계획을 짜요. 1D 로켓을 <b>부드럽게 착륙</b>시키며 그 차이를 봐요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · LQR은 벽을 모른다</button>
+    <button data-s="1">01 · MPC는 벽을 보고 계획</button>
+    <button data-s="2">02 · 벽을 조이면</button>
+    <button data-s="3">03 · 정리</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — LQR Doesn't See the Wall</span>
+    <h2>한계를 모르고 요구하면 — 추락</h2>
+    <p class="lead">로켓이 고도 2.5에서 정지 상태로 떠 있다 내려와 <b>고도 0에 사뿐히</b> 착륙해야 해요. LQR 게인은 "이만큼 추력 줘"라고 요구하지만, 엔진엔 <b>최대 추력(점선)</b>이 있어요. 요구가 한계를 넘으면 <b style="color:var(--hot)">잘려서(포화)</b> 충분히 못 멈춰요 — 결국 땅을 <b>뚫고 추락</b>하죠. LQR은 이 벽이 있는 줄 <b>모르고</b> 계획했으니까요.</p>
+    <div class="ctl"><button class="btn play" id="go0">▶ 착륙 시도(LQR)</button> <button class="btn" id="rst0">↺ 리셋</button></div>
+    <div class="row"><div class="scene" id="s0a"></div><div class="scene" id="s0b"></div></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 왼쪽: 로켓·지면. 오른쪽: 추력 요구(파랑)가 <b>한계(점선)</b>에 잘리는 모습. 잘린 만큼 제동을 못 해요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — MPC Plans Within the Wall</span>
+    <h2>한계를 계산에 넣으면 — 사뿐히</h2>
+    <p class="lead">같은 로켓, 같은 추력 한계. 이번엔 <b>MPC</b>예요 — 미래 궤적을 그릴 때 <b>"추력은 한계를 못 넘는다"</b>를 처음부터 못 박고, 그 안에서 <b>고도와 속도를 0으로</b> 만드는 추력 순서를 찾아요. 그래서 추력 곡선이 한계선에 <b>딱 붙되 넘지 않고</b>, 미리 충분히 제동해 <b style="color:var(--good)">사뿐히</b> 내려앉죠. 한계를 <b>알고</b> 계획한 덕분이에요.</p>
+    <div class="ctl"><button class="btn play" id="go1">▶ 착륙 시도(MPC)</button> <button class="btn" id="rst1">↺ 리셋</button></div>
+    <div class="row"><div class="scene" id="s1a"></div><div class="scene" id="s1b"></div></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 추력(파랑)이 <b>한계(점선)를 넘지 않으면서</b> 미리 제동. 같은 벽인데 MPC는 부드럽게 착륙해요.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Tighten the Wall</span>
+    <h2>벽을 조이면 — 더 일찍 제동, 그리고 한계</h2>
+    <p class="lead">추력 한계를 <b>직접 조절</b>해 보세요. 여유가 있으면(높은 한계) MPC는 늦게 가볍게 제동해도 되지만, 한계를 <b>조일수록</b> 더 <b>일찍부터</b> 추력을 한계까지 써서 제동해야 해요. 그러다 너무 조이면(약 1.2 아래) <b>아무리 일찍 제동해도 못 멈춰</b> — 부드러운 착륙이 <b style="color:var(--hot)">불가능</b>해지죠. 현실 설계에서 "이 한계로 임무가 가능한가?"를 MPC가 알려줘요.</p>
+    <div class="ctl"><label>최대 추력</label><input type="range" id="um2" min="1.05" max="3" step="0.05" value="1.6"><button class="btn play" id="go2">▶ 착륙</button></div>
+    <div class="row"><div class="scene" id="s2a"></div><div class="scene" id="s2b"></div></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 한계가 빡빡할수록 추력이 더 오래 한계선에 붙어요. 너무 조이면 착륙 자체가 불가능(실현 불가능).</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Recap</span>
+    <h2>정리 — LQR은 벽을 무시, MPC는 벽을 본다</h2>
+    <p class="lead">차이는 <b>한 가지</b>예요. LQR은 게인 공식이 <b>한계를 모른 채</b> 입력을 요구하고, 넘으면 그냥 잘려 계획이 깨져요. MPC는 미래를 최적화할 때 <b>한계를 제약 조건으로 직접 넣어</b>, 한계 안에서의 최선을 찾죠. 그래서 입력 포화는 물론 <b>안전선(고도≥0)·속도 제한</b> 같은 <b>상태 제약</b>도 같은 방식으로 다룰 수 있어요(이 로켓 데모는 <b>추력 한계</b>를 다뤘고, 상태 제약도 똑같이 조건으로 더하면 돼요). 단, 이렇게 매번 "한계 안에서 미래를 최적화"하려면 <b>한 번 푸는 걸로 끝</b>이 아니라 <b>매 순간 다시</b> 풀어야 해요 — 그게 MPC의 진짜 심장, 다음 장의 <b>후퇴지평</b>이에요.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 매 순간 다시 계획하기. 다음 → <a href="09-receding-horizon.html" style="color:var(--q);font-weight:700">CH 09 · 매 순간 다시 계획 — 후퇴지평</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 로켓 착륙·제약 최적화 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '08 · 제약');
+VZ.setupStepper();
+const OC=VZ.OC, clamp=VZ.clamp, fmt=VZ.fmt;
+const dt=0.15, g=1, N=46; const rk=OC.PLANTS.rocket(g); const {A,B}=OC.discretize(rk.Ac,rk.Bc,dt);
+const Q=[[1,0],[0,0.25]], R=[[0.2]], x0=[2.5,0];
+// 입력 = 순가속 ũ ∈[-g, umax-g]; 실제 추력 = ũ+g ∈[0,umax]
+const cache={};
+function mpcPlan(umax){ const key=umax.toFixed(2); if(cache[key])return cache[key];
+  const r=OC.optU(A,B,x0,Q,R,N,[0,0],{umin:-g,umax:umax-g,alpha:0.005,iters:1200});
+  const out={xs:r.xs, thrust:r.US.map(u=>clamp(u[0]+g,0,umax))}; cache[key]=out; return out; }
+function lqrClip(umax){ const {K}=OC.dlqr(A,B,Q,R); let x=x0.slice(); const xs=[x.slice()],thrust=[];
+  for(let t=0;t<N;t++){ let thr=g-(K[0][0]*x[0]+K[0][1]*x[1]); thr=clamp(thr,0,umax); thrust.push(thr); x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,[thr-g])); xs.push(x.slice()); } return {xs,thrust}; }
+// 로켓 그림
+function rocket(W,H,alt,landed,crashed){ const top=14,gnd=H-24; const altMax=3; const y=gnd-clamp(alt,-0.5,altMax)/altMax*(gnd-top); const cx=W/2;
+  let s=`<rect x="0" y="${gnd}" width="${W}" height="${H-gnd}" fill="#16243a"/><line x1="0" y1="${gnd}" x2="${W}" y2="${gnd}" stroke="${crashed?'var(--hot)':'var(--good)'}" stroke-width="2"/><text x="8" y="${gnd+16}" fill="var(--faint)" font-size="9" font-family="monospace">고도 0 (착륙선)</text>`;
+  // 로켓 몸체
+  const col=landed?'var(--good)':crashed?'var(--hot)':'var(--q)';
+  s+=`<rect x="${cx-9}" y="${(y-26).toFixed(1)}" width="18" height="26" rx="4" fill="${col}"/><path d="M${cx-9} ${(y-26).toFixed(1)} L${cx} ${(y-38).toFixed(1)} L${cx+9} ${(y-26).toFixed(1)} Z" fill="${col}"/>`;
+  return {svgHead:s, gnd, top, altMax, y, cx, W, H};
+}
+function rocketSVG(W,H,alt,thr,umax,landed,crashed){ const R0=rocket(W,H,alt,landed,crashed); let s=R0.svgHead;
+  // 추력 불꽃 (길이 ∝ thr)
+  if(thr>0.02 && !landed){ const fl=clamp(thr/umax,0,1)*22; s+=`<path d="M${R0.cx-6} ${R0.y.toFixed(1)} L${R0.cx} ${(R0.y+fl).toFixed(1)} L${R0.cx+6} ${R0.y.toFixed(1)} Z" fill="var(--hot)" opacity="0.9"/>`; }
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+// 추력 플롯 (한계선 + 곡선, 재생 인덱스까지)
+function thrustSVG(W,H,thrust,umax,upto){ const padB=16,padT=10,padL=8; const ymax=Math.max(umax*1.15,umax+0.3); const xx=i=>padL+i/N*(W-padL-6); const yy=v=>H-padB-v/ymax*(H-padB-padT);
+  let s=`<line x1="${padL}" y1="${yy(umax)}" x2="${W-6}" y2="${yy(umax)}" stroke="var(--hot)" stroke-width="1.4" stroke-dasharray="5 3"/><text x="${W-8}" y="${yy(umax)-4}" fill="var(--hot)" font-size="9" font-family="monospace" text-anchor="end">최대 추력</text>`;
+  s+=`<line x1="${padL}" y1="${yy(g)}" x2="${W-6}" y2="${yy(g)}" stroke="var(--faint)" stroke-dasharray="2 3"/><text x="${padL+2}" y="${yy(g)-3}" fill="var(--faint)" font-size="8.5" font-family="monospace">중력 상쇄</text>`;
+  const sh=thrust.slice(0,(upto==null?N:upto+1)); let d=''; sh.forEach((v,i)=>d+=(i?'L':'M')+xx(i).toFixed(1)+' '+yy(v).toFixed(1)+' '); s+=`<path d="${d}" fill="none" stroke="var(--q)" stroke-width="2.4"/>`;
+  s+=`<text x="${padL+2}" y="14" fill="var(--muted)" font-size="9" font-family="monospace">추력 ↑ / 시간 →</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+
+function runner(ids,getPlan,umaxFn,labFn){ const W=210,H=210, TW=210; let timer=null,i=0,plan=null;
+  function frame(){ const alt=plan.xs[Math.min(i,N)][0]; const landed=i>=N&&alt>-0.12&&Math.abs(plan.xs[N][1])<0.25; const crashed=alt<-0.25;
+    document.getElementById(ids.a).innerHTML=rocketSVG(W,H,alt, plan.thrust[Math.min(i,N-1)], umaxFn(), landed, crashed);
+    document.getElementById(ids.b).innerHTML=thrustSVG(TW,H,plan.thrust,umaxFn(),i);
+    document.getElementById(ids.lab).innerHTML=labFn(plan,i); }
+  function render(){ plan=getPlan(); i=N; frame(); }
+  function go(){ if(timer)clearInterval(timer); plan=getPlan(); i=0; frame(); timer=setInterval(()=>{ i++; frame(); if(i>=N){clearInterval(timer);timer=null;} },70); }
+  return {render,go,reset:()=>{ if(timer){clearInterval(timer);timer=null;} plan=getPlan(); i=0; frame(); }};
+}
+
+// ===== STEP 0: LQR clipped =====
+(function(){ const UM=1.4; const r=runner({a:'s0a',b:'s0b',lab:'lab0'},()=>lqrClip(UM),()=>UM,(p,i)=>{ const last=p.xs[N]; const sat=p.thrust.filter(t=>t>=UM-1e-6).length; return i>=N?`착륙 결과: 고도 <b style="color:var(--hot)">${fmt(last[0],2)}</b>, 속도 ${fmt(last[1],2)} · 추력이 ${sat}스텝 한계에 잘림 → <b style="color:var(--hot)">땅을 뚫고 추락</b>.`:`내려오는 중 — 추력 요구가 한계에 잘려요…`; });
+  document.getElementById('go0').onclick=r.go; document.getElementById('rst0').onclick=r.reset; r.render();
+})();
+// ===== STEP 1: MPC =====
+(function(){ const UM=1.4; const r=runner({a:'s1a',b:'s1b',lab:'lab1'},()=>mpcPlan(UM),()=>UM,(p,i)=>{ const last=p.xs[N]; return i>=N?`착륙 결과: 고도 <b style="color:var(--good)">${fmt(last[0],2)}</b>, 속도 <b style="color:var(--good)">${fmt(last[1],2)}</b> · 추력은 한계를 <b>안 넘고</b> 미리 제동 → <b style="color:var(--good)">사뿐히 착륙</b>.`:`내려오는 중 — 한계 안에서 미리 제동 중…`; });
+  document.getElementById('go1').onclick=r.go; document.getElementById('rst1').onclick=r.reset; r.render();
+})();
+// ===== STEP 2: tighten =====
+(function(){ let um=1.6; const r=runner({a:'s2a',b:'s2b',lab:'lab2'},()=>mpcPlan(um),()=>um,(p,i)=>{ const last=p.xs[N]; const ok=last[0]>-0.06&&Math.abs(last[1])<0.3; const satFrac=Math.round(p.thrust.filter(t=>t>=um-0.02).length/N*100); return `최대 추력 ${fmt(um,2)} · 한계에 붙은 시간 ${satFrac}% · 착륙 ${ok?'<b style="color:var(--good)">성공(사뿐히)</b>':'<b style="color:var(--hot)">실패 — 너무 조여 못 멈춤</b>'} (고도 ${fmt(last[0],2)}, 속도 ${fmt(last[1],2)})`; });
+  document.getElementById('um2').addEventListener('input',e=>{um=+e.target.value;r.render();});
+  document.getElementById('go2').onclick=r.go; r.render();
+})();
+// ===== STEP 3: summary =====
+(function(){ const W=440,H=150;
+  let s=`<text x="${W/2}" y="22" fill="var(--ink)" font-size="13" font-family="monospace" text-anchor="middle">같은 벽, 다른 결과</text>`;
+  const items=[['🧱→💥','LQR','벽을 모름 → 잘림 → 추락','var(--hot)'],['🧱→🪂','MPC','벽을 제약으로 → 사뿐히','var(--good)']];
+  items.forEach((it,i)=>{ const x=60+i*180; s+=`<rect x="${x}" y="40" width="160" height="80" rx="12" fill="var(--panel-2)" stroke="${it[3]}"/><text x="${x+80}" y="70" font-size="20" text-anchor="middle">${it[0]}</text><text x="${x+80}" y="92" fill="${it[3]}" font-size="14" font-family="monospace" text-anchor="middle" font-weight="700">${it[1]}</text><text x="${x+80}" y="108" fill="var(--muted)" font-size="9" font-family="monospace" text-anchor="middle">${it[2]}</text>`; });
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+  document.getElementById('lab3').innerHTML=`MPC는 입력 포화·안전선 같은 <b>제약</b>을 직접 다뤄요. 단, 매 순간 다시 풀어야 하죠 → 다음 장 <b>후퇴지평</b>.`;
+})();
+</script>
+</body>
+</html>

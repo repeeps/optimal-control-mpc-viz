@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>09 · 후퇴지평 — 최적제어·MPC, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 4 · 현실의 벽 — MPC · CH 09</div>
+    <h1>매 순간 다시 계획 — 후퇴지평</h1>
+    <p class="intro">앞 장에서 MPC가 "한계 안에서 미래를 최적화"하는 걸 봤죠(8장). 그런데 미래 계획은 <b>딱 한 번</b> 세우고 끝이 아니에요. MPC의 진짜 심장은 이거예요: <b>① 지금 상태에서 앞 N수를 통째로 계획하고 → ② 그중 첫 한 수만 실행하고 → ③ 한 칸 굴러간 새 위치에서 다시 N수를 계획</b>. 이걸 매 순간 반복하죠. 계획 창(지평)이 시간과 함께 <b>앞으로 밀려가서</b> <b>후퇴지평(receding horizon)</b>이라 불러요. "계획은 길게, 믿는 건 한 수만." 덕분에 예상 못 한 일이 생겨도 <b>다음 계획에서 바로 반영</b>되죠.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 계획N·실행1·다시</button>
+    <button data-s="1">01 · 왜 다시 계획하나</button>
+    <button data-s="2">02 · 지평 길이의 효과</button>
+    <button data-s="3">03 · 정리</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Plan N, Execute 1, Repeat</span>
+    <h2>긴 계획을 세우되 — 첫 한 수만 믿는다</h2>
+    <p class="lead">매 스텝 MPC는 현재 위치에서 <b style="color:var(--q)">앞 N수 계획(점선 고스트)</b>을 통째로 세워요. 하지만 그 계획을 다 따르지 않고 <b>첫 한 수만 실행</b>(실선)한 뒤, 한 칸 굴러간 자리에서 <b>처음부터 다시</b> 계획해요. 그래서 <b style="color:var(--q)">고스트 예측궤적</b>이 매 순간 새로 그려지며 <b>앞으로 밀려가죠</b>. ▶를 눌러 계획 창이 따라 움직이는 걸 보세요 — 이게 <b>후퇴지평</b>이에요.</p>
+    <div class="ctl"><button class="btn play" id="go0">▶ 시작</button> <button class="btn" id="rst0">↺ 리셋</button></div>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ <b style="color:var(--good)">실선</b>=실제 지나온 길, <b style="color:var(--q)">점선</b>=지금 세운 앞으로의 계획. 점선이 매 스텝 갱신돼요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Why Replan</span>
+    <h2>예상 못 한 일이 생기면 — 다시 계획이 구한다</h2>
+    <p class="lead">계획을 한 번만 세우고 끝까지 따르면(개루프), 도중에 <b>외란</b>(갑작스런 밀침)이 오면 계획이 어긋나도 <b>모른 채</b> 진행해 빗나가요. <b>다시 계획(후퇴지평)</b>을 켜면, 매 순간 <b>실제 위치</b>에서 새로 계획하니 외란이 와도 <b>다음 계획에 바로 반영</b>돼 목표로 돌아오죠. <b>다시 계획</b>을 껐다 켜고, <b>외란</b>을 줘 보세요.</p>
+    <div class="ctl"><label><input type="checkbox" id="rp1" checked> 다시 계획(후퇴지평)</label><button class="btn play" id="go1">▶ 시작</button> <button class="btn" id="kick1">💥 외란</button> <button class="btn" id="rst1">↺ 리셋</button></div>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 개루프(한 번 계획)는 외란에 무력, 후퇴지평(다시 계획)은 즉시 따라잡아요. "피드백"이 여기서 생겨요.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Horizon Length</span>
+    <h2>얼마나 멀리 계획할까 — 지평 N</h2>
+    <p class="lead">매 스텝 내다보는 <b>계획 길이 N</b>이 MPC의 큰 손잡이예요. <b>짧으면</b> 코앞만 봐 근시안적으로 급하게 굴고(때론 불안정), <b>길면</b> 여유롭게 매끄럽게 가지만 매 스텝 풀 계산이 늘어요. <b>지평 N</b>을 바꿔 같은 출발에서 MPC가 어떻게 달라지는지 보세요. (입력 한계도 함께 작용해요.)</p>
+    <div class="ctl"><label>지평 N</label><input type="range" id="N2" min="3" max="35" step="1" value="20"><button class="btn play" id="go2">▶ 시작</button></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ N이 짧으면 흔들리고, 길면 부드럽지만 무거워요. 다음 장: 너무 짧을 때의 <b>불안정</b>을 어떻게 막나(종단).</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Recap</span>
+    <h2>정리 — 후퇴지평이 MPC의 심장</h2>
+    <p class="lead">MPC = <b>모델 + 비용 + 제약</b>(앞 장들) <b>＋ 후퇴지평</b>. 매 순간 ① 현재 상태에서 N수 최적 계획 → ② 첫 수만 실행 → ③ 다시 계획. 길게 내다봐 <b>앞을 대비</b>(피드포워드)하면서, 매번 실제 상태에서 다시 풀어 <b>현실을 따라잡아요</b>(피드백). 1·2장에서 예고한 "피드포워드+피드백"이 여기서 자연스럽게 <b>한 몸</b>이 되죠. 남은 질문 둘 — 계획에 쓴 <b>모델이 틀리면</b>?(다음 장) 그리고 지평이 <b>너무 짧으면 불안정</b>한 건 어떻게 막나?(11장)</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 모델이 틀려도 괜찮은 이유. 다음 → <a href="10-model-error.html" style="color:var(--q);font-weight:700">CH 10 · 모델오차와 피드백 보정</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 후퇴지평 MPC 매 스텝 실시간 최적화 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '09 · 후퇴지평');
+VZ.setupStepper();
+const OC=VZ.OC, clamp=VZ.clamp, fmt=VZ.fmt;
+const dt=0.1; const {A,B}=OC.discretize(OC.PLANTS.doubleInt.Ac,OC.PLANTS.doubleInt.Bc,dt);
+const Q=[[1,0],[0,0.2]], R=[[0.2]], umax=1.2, x0=[2,0], TOTAL=60;
+function plot(W,H,actual,ghost,tcur){ const padB=16,padT=10,padL=8; const ymin=-1.0,ymax=2.4; const xx=i=>padL+i/TOTAL*(W-padL-6); const yy=v=>H-padB-(v-ymin)/(ymax-ymin)*(H-padB-padT);
+  let s=`<line x1="${padL}" y1="${yy(0)}" x2="${W-6}" y2="${yy(0)}" stroke="var(--good)" stroke-dasharray="4 3" opacity="0.6"/><text x="${W-8}" y="${yy(0)-4}" fill="var(--good)" font-size="9" font-family="monospace" text-anchor="end">목표 0</text>`;
+  if(ghost&&ghost.length){ let d=''; ghost.forEach((v,k)=>{ const gi=tcur+k; d+=(k?'L':'M')+xx(gi).toFixed(1)+' '+yy(clamp(v,ymin,ymax)).toFixed(1)+' '; }); s+=`<path d="${d}" fill="none" stroke="var(--q)" stroke-width="1.8" stroke-dasharray="5 4"/>`; }
+  let d=''; actual.forEach((v,i)=>d+=(i?'L':'M')+xx(i).toFixed(1)+' '+yy(clamp(v,ymin,ymax)).toFixed(1)+' '); s+=`<path d="${d}" fill="none" stroke="var(--good)" stroke-width="2.6"/>`;
+  if(actual.length){ const [hx,hy]=[xx(actual.length-1),yy(clamp(actual[actual.length-1],ymin,ymax))]; s+=`<circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="3.5" fill="var(--good)"/>`; }
+  s+=`<text x="${padL+2}" y="14" fill="var(--muted)" font-size="9" font-family="monospace">위치 ↑ / 시간 →</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+
+// MPC 한 스텝 (warm start)
+function solveAt(x,N,U0){ const r=OC.optU(A,B,x,Q,R,N,[0,0],{umin:-umax,umax:umax,alpha:0.02,iters:U0?180:900,U0}); return r; }
+
+function engine(panel,opts){ const W=440,H=210; let timer=null,t=0,x=x0.slice(),actual=[x0[0]],U0=null,ghost=[],pendKick=0,openPlan=null;
+  const N=opts.N||25;
+  function render(){ document.getElementById(panel.s).innerHTML=plot(W,H,actual,ghost,t); document.getElementById(panel.lab).innerHTML=opts.lab(x,t); }
+  function step(){ let u; const replan = opts.replan? opts.replan() : true;
+    if(replan){ const r=solveAt(x,N,U0); U0=r.US.slice(1).concat([r.US[r.US.length-1]]); ghost=r.xs.map(p=>p[0]); u=r.US[0][0]; }
+    else { if(!openPlan){ const r=solveAt(x,N,null); openPlan=r.US.map(z=>z[0]); ghost=r.xs.map(p=>p[0]); } u=openPlan[Math.min(t,openPlan.length-1)]; ghost=ghost.slice(1); }
+    u=clamp(u,-umax,umax); x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,[u])); if(pendKick){ x[1]+=pendKick; pendKick=0; } actual.push(x[0]); t++; render(); if(t>=TOTAL){clearInterval(timer);timer=null;} }
+  function go(){ if(timer)clearInterval(timer); t=0;x=x0.slice();actual=[x0[0]];U0=null;ghost=[];openPlan=null; timer=setInterval(step,75); }
+  function reset(){ if(timer){clearInterval(timer);timer=null;} t=0;x=x0.slice();actual=[x0[0]];U0=null;ghost=[];openPlan=null; render(); }
+  return {go,reset,kick:()=>{pendKick=-1.6;}, render};
+}
+
+// ===== STEP 0 =====
+(function(){ const e=engine({s:'s0',lab:'lab0'},{N:25,lab:(x,t)=>t===0?'현재 위치에서 앞 25수 계획(점선). 첫 수만 실행할 거예요.':t>=TOTAL?`도착 — 매 스텝 다시 계획하며 목표(0)로. 위치 ${fmt(x[0],2)}.`:`스텝 ${t} · 계획 갱신 → 첫 한 수 실행 → 점선이 앞으로 밀려가요.`});
+  document.getElementById('go0').onclick=e.go; document.getElementById('rst0').onclick=e.reset; e.render();
+})();
+// ===== STEP 1 =====
+(function(){ let replan=true; const e=engine({s:'s1',lab:'lab1'},{N:25,replan:()=>replan,lab:(x,t)=>{ let v; if(t<TOTAL)v='외란을 줘 보세요'; else if(replan)v=Math.abs(x[0])<0.15?'<b style="color:var(--good)">목표 도달</b>':Math.abs(x[0])<0.7?'<b style="color:var(--q)">복원 중 — 따라잡는 중</b>':'복원 중'; else v=Math.abs(x[0])<0.15?'목표 도달':'<b style="color:var(--hot)">빗나감(개루프는 못 따라잡음)</b>'; return `${replan?'<b style="color:var(--good)">다시 계획 ON</b>':'<b style="color:var(--hot)">개루프(한 번 계획)</b>'} · 위치 ${fmt(x[0],2)} · ${v}`; }});
+  document.getElementById('rp1').addEventListener('change',ev=>{replan=ev.target.checked;});
+  document.getElementById('go1').onclick=e.go; document.getElementById('kick1').onclick=e.kick; document.getElementById('rst1').onclick=e.reset; e.render();
+})();
+// ===== STEP 2 =====
+(function(){ let N=20; let e=engine({s:'s2',lab:'lab2'},{N:N,lab:(x,t)=>`지평 N=${N} · 위치 ${fmt(x[0],2)} · ${t>=TOTAL?(Math.abs(x[0])<0.15?'<b style="color:var(--good)">매끄럽게 도달</b>':'<b style="color:var(--hot)">근시안적/흔들림</b>'):(N<7?'짧아서 급하게…':'계획 중…')}`});
+  function rebuild(){ e.reset(); e=engine({s:'s2',lab:'lab2'},{N:N,lab:(x,t)=>`지평 N=${N} · 위치 ${fmt(x[0],2)} · ${t>=TOTAL?(Math.abs(x[0])<0.15?'<b style="color:var(--good)">매끄럽게 도달</b>':'<b style="color:var(--hot)">근시안적/흔들림</b>'):(N<7?'짧아서 급하게…':'계획 중…')}`}); e.render(); }
+  document.getElementById('N2').addEventListener('input',ev=>{N=+ev.target.value;rebuild();});
+  document.getElementById('go2').onclick=()=>e.go(); e.render();
+})();
+// ===== STEP 3 =====
+(function(){ const W=440,H=150;
+  let s=`<text x="${W/2}" y="20" fill="var(--ink)" font-size="12.5" font-family="monospace" text-anchor="middle">후퇴지평 — 매 순간 반복</text>`;
+  const items=[['🔭','① 계획','앞 N수 통째'],['👣','② 실행','첫 한 수만'],['🔄','③ 다시','새 위치서 또']];
+  items.forEach((it,i)=>{ const x=14+i*140; s+=`<rect x="${x}" y="36" width="126" height="72" rx="12" fill="var(--panel-2)" stroke="var(--line)"/><text x="${x+63}" y="62" font-size="20" text-anchor="middle">${it[0]}</text><text x="${x+63}" y="84" fill="var(--ink)" font-size="12.5" font-family="monospace" text-anchor="middle" font-weight="700">${it[1]}</text><text x="${x+63}" y="100" fill="var(--q)" font-size="9.5" font-family="monospace" text-anchor="middle">${it[2]}</text>`;
+    if(i<2)s+=`<text x="${x+133}" y="76" fill="var(--faint)" font-size="16" text-anchor="middle">→</text>`; });
+  s+=`<text x="${W/2}" y="128" fill="var(--good)" font-size="11" font-family="monospace" text-anchor="middle">길게 내다보기(피드포워드) + 다시 풀기(피드백) = 한 몸</text>`;
+  s+=`<path d="M${W-30} 100 q 20 -10 0 -56" fill="none" stroke="var(--faint)" stroke-dasharray="3 3"/>`;
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+  document.getElementById('lab3').innerHTML=`이 반복이 MPC의 심장. 남은 건 "모델이 틀리면?"과 "지평이 너무 짧으면?" — 다음 두 장.`;
+})();
+</script>
+</body>
+</html>

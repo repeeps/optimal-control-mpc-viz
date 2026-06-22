@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10 · 모델오차 — 최적제어·MPC, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 4 · 현실의 벽 — MPC · CH 10</div>
+    <h1>모델오차와 피드백 보정</h1>
+    <p class="intro">MPC의 계획은 <b>모델</b>을 믿어요(3장). 그런데 현실의 모델은 <b>항상 조금 틀려요</b> — 엔진이 생각보다 세거나 약하고, 무게·마찰이 예상과 다르죠. 모델이 틀리면 미리 짠 계획대로 가도 <b>엉뚱한 곳</b>에 도착해요. 그런데 신기하게도 MPC는 모델이 좀 틀려도 <b>목표에 잘 도착</b>해요. 비밀은 <b>후퇴지평</b>(9장)에 있어요 — 매 스텝 <b>실제 위치를 다시 재서</b> 새로 계획하니, 예측이 빗나간 만큼이 <b>다음 계획에 곧바로 반영</b>되거든요. 이게 MPC가 가진 <b>피드백의 힘</b>이에요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 모델이 틀리면</button>
+    <button data-s="1">01 · 현실을 다시 재면</button>
+    <button data-s="2">02 · 얼마나 틀려도 되나</button>
+    <button data-s="3">03 · 정리</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — When the Model Is Wrong</span>
+    <h2>계획대로 갔는데 — 엉뚱한 곳에</h2>
+    <p class="lead">MPC가 계획을 한 번 세우고 <b>끝까지 그대로</b> 실행한다고 해 봐요(개루프). 모델은 "이만큼 밀면 여기 도착"이라 <b>예측(점선)</b>했지만, 실제 엔진이 모델보다 <b style="color:var(--hot)">세서</b> 실제 로봇은 <b>지나쳐</b> 버려요(실선). 계획은 완벽했지만 <b>모델이 틀렸기에</b> 빗나가죠. 한 번 계획하고 안 고치면, 모델오차가 고스란히 결과로 남아요.</p>
+    <div class="ctl"><button class="btn play" id="go0">▶ 계획대로 실행(개루프)</button> <button class="btn" id="rst0">↺ 리셋</button></div>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ <b style="color:var(--q)">점선</b>=모델의 예측, <b style="color:var(--good)">실선</b>=실제. 모델이 틀린 만큼 둘이 갈라져요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Re-measure Reality</span>
+    <h2>매 스텝 실제 위치를 다시 재면 — 보정된다</h2>
+    <p class="lead">같은 모델오차(엔진이 더 셈). 이번엔 <b>후퇴지평</b>으로 매 스텝 <b>실제 위치를 측정</b>해 새로 계획해요. 모델이 예측을 빗맞혀도, 다음 순간 <b>"실제로는 여기 있네"</b>를 보고 계획을 고치니, 빗나감이 <b>쌓이지 않고</b> 즉시 메워져요. 모델은 여전히 틀린데도 <b style="color:var(--good)">목표에 정확히</b> 도착하죠. <b>다시 계획</b>을 껐다 켜며 비교하세요.</p>
+    <div class="ctl"><label><input type="checkbox" id="rp1" checked> 다시 계획(현실 재측정)</label><button class="btn play" id="go1">▶ 시작</button> <button class="btn" id="rst1">↺ 리셋</button></div>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 모델은 똑같이 틀렸지만, 현실을 다시 재는 것만으로 오차가 보정돼요. 이게 피드백.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — How Wrong Can It Be</span>
+    <h2>모델이 얼마나 틀려도 버틸까</h2>
+    <p class="lead">실제 엔진 세기를 모델 대비 <b>조절</b>해 보세요(1.0이면 모델이 정확). 한쪽 끝은 엔진이 <b>약하고</b>, 반대쪽은 <b>세요</b>. <b>다시 계획(MPC)</b>은 꽤 넓은 범위에서 <b style="color:var(--good)">목표에 도착</b>하지만, <b>개루프(한 번 계획)</b>는 조금만 틀려도 <b style="color:var(--hot)">빗나가요</b>. 단, MPC도 무한정은 아니에요 — 너무 심하게 틀리면 흔들려요. "어느 정도 틀려도 괜찮다"는 <b>강건함</b>이 매 스텝 보정에서 나와요.</p>
+    <div class="ctl"><label>실제 엔진 세기(모델 대비)</label><input type="range" id="ge2" min="0.4" max="1.8" step="0.05" value="1.5"><button class="btn play" id="go2">▶ 둘 다 실행</button></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ <b style="color:var(--good)">초록</b>=다시 계획(MPC), <b style="color:var(--hot)">빨강</b>=개루프. MPC가 넓은 오차 범위를 견뎌요.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Recap</span>
+    <h2>정리 — 예측은 틀려도, 보정은 매 순간</h2>
+    <p class="lead">완벽한 모델은 없어요. MPC가 강한 건 <b>모델이 정확해서</b>가 아니라, <b>매 스텝 현실을 다시 재서 계획을 고치기</b> 때문이에요. 예측이 빗맞은 만큼이 다음 측정에 드러나고, 후퇴지평이 그걸 곧바로 흡수하죠 — 그래서 "<b>적당히 틀린 모델 + 자주 보정</b>"이 "완벽한 모델 + 한 번 계획"보다 현실에서 더 강해요. 단 한 가지 전제 — <b>실제 상태를 잴 수 있어야</b> 보정하죠. 만약 상태를 <b>직접 못 본다면</b>?(센서가 일부만, 잡음 섞임) 그건 <b>추정</b>으로 채워야 해요 — 13장 LQG에서.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ 너무 짧은 지평의 위험과 가드레일. 다음 → <a href="11-stability.html" style="color:var(--q);font-weight:700">CH 11 · 안정성 가드레일</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 모델오차·피드백 보정 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '10 · 모델오차');
+VZ.setupStepper();
+const OC=VZ.OC, clamp=VZ.clamp, fmt=VZ.fmt;
+const dt=0.1; const {A,B}=OC.discretize(OC.PLANTS.doubleInt.Ac,OC.PLANTS.doubleInt.Bc,dt);
+const Q=[[1,0],[0,0.2]], R=[[0.2]], umax=1.5, x0=[2,0], TOTAL=70, NH=50;
+function plot(W,H,series){ const padB=16,padT=10,padL=8; const ymin=-1.4,ymax=2.4; const xx=i=>padL+i/TOTAL*(W-padL-6); const yy=v=>H-padB-(v-ymin)/(ymax-ymin)*(H-padB-padT);
+  let s=`<line x1="${padL}" y1="${yy(0)}" x2="${W-6}" y2="${yy(0)}" stroke="var(--good)" stroke-dasharray="4 3" opacity="0.5"/><text x="${W-8}" y="${yy(0)-4}" fill="var(--good)" font-size="9" font-family="monospace" text-anchor="end">목표 0</text>`;
+  series.forEach(se=>{ if(!se.data.length)return; let d=''; se.data.forEach((v,i)=>d+=(i?'L':'M')+xx(i).toFixed(1)+' '+yy(clamp(v,ymin,ymax)).toFixed(1)+' '); s+=`<path d="${d}" fill="none" stroke="${se.c}" stroke-width="${se.w||2.4}" ${se.dash?`stroke-dasharray="${se.dash}"`:''}/>`; });
+  s+=`<text x="${padL+2}" y="14" fill="var(--muted)" font-size="9" font-family="monospace">위치 ↑ / 시간 →</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+function solveAt(x,U0){ return OC.optU(A,B,x,Q,R,NH,[0,0],{umin:-umax,umax,alpha:0.012,iters:U0?200:1200,U0}); }
+
+// gain = 실제 엔진/모델 비. 모델은 B로 계획, 실제는 B*gain 적용.
+function simRun(gain,replan){ let x=x0.slice(),U0=null,openPlan=null; const actual=[x0[0]]; let modelPred=null;
+  for(let t=0;t<TOTAL;t++){ let u;
+    if(replan||t===0){ const r=solveAt(x,U0); U0=r.US.slice(1).concat([r.US[r.US.length-1]]); u=r.US[0][0]; if(t===0&&!replan){ openPlan=r.US.map(z=>z[0]); modelPred=r.xs.map(p=>p[0]); } }
+    else u=openPlan[Math.min(t,openPlan.length-1)];
+    u=clamp(u,-umax,umax); x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,[u*gain])); actual.push(x[0]); }
+  return {actual,modelPred,end:x}; }
+
+// ===== STEP 0: open-loop, model wrong =====
+(function(){ const W=440,H=210; const gain=1.5; let timer=null,i=0,run=null;
+  function frame(){ const ser=[{data:run.modelPred.slice(0,i+1),c:'var(--q)',w:1.8,dash:'5 4'},{data:run.actual.slice(0,i+1),c:'var(--good)',w:2.6}];
+    document.getElementById('s0').innerHTML=plot(W,H,ser);
+    document.getElementById('lab0').innerHTML= i>=TOTAL?`모델 예측은 목표(0) 도착이었지만 — 실제는 <b style="color:var(--hot)">${fmt(run.end[0],2)}</b>에. 엔진이 50% 더 세서 <b>지나침</b>.`:`계획대로 실행 중 — 예측(점선)과 실제(실선)가 갈라져요…`; }
+  function go(){ if(timer)clearInterval(timer); run=simRun(gain,false); i=0; frame(); timer=setInterval(()=>{i++;frame();if(i>=TOTAL){clearInterval(timer);timer=null;}},45); }
+  document.getElementById('go0').onclick=go; document.getElementById('rst0').onclick=()=>{ if(timer){clearInterval(timer);timer=null;} run=simRun(gain,false); i=0; frame(); };
+  run=simRun(gain,false); i=TOTAL; frame();
+})();
+// ===== STEP 1: replan corrects =====
+(function(){ const W=440,H=210; const gain=1.5; let replan=true,timer=null,i=0,run=null;
+  function frame(){ const ser=[]; if(!replan&&run.modelPred)ser.push({data:run.modelPred.slice(0,i+1),c:'var(--q)',w:1.8,dash:'5 4'}); ser.push({data:run.actual.slice(0,i+1),c:replan?'var(--good)':'var(--hot)',w:2.6});
+    document.getElementById('s1').innerHTML=plot(W,H,ser);
+    document.getElementById('lab1').innerHTML= i>=TOTAL?`${replan?'<b style="color:var(--good)">다시 계획</b>':'<b style="color:var(--hot)">개루프</b>'} · 도착 위치 <b style="color:${replan?'var(--good)':'var(--hot)'}">${fmt(run.end[0],2)}</b> ${replan?'— 모델이 틀려도 정확히 0!':'— 모델오차만큼 빗나감'}`:`실행 중…`; }
+  function go(){ if(timer)clearInterval(timer); run=simRun(gain,replan); i=0; frame(); timer=setInterval(()=>{i++;frame();if(i>=TOTAL){clearInterval(timer);timer=null;}},45); }
+  document.getElementById('rp1').addEventListener('change',e=>{replan=e.target.checked;});
+  document.getElementById('go1').onclick=go; document.getElementById('rst1').onclick=()=>{ if(timer){clearInterval(timer);timer=null;} run=simRun(gain,replan); i=0; frame(); };
+  run=simRun(gain,true); i=TOTAL; frame();
+})();
+// ===== STEP 2: mismatch sweep, MPC vs open-loop =====
+(function(){ const W=440,H=210; let gain=1.5,timer=null,i=0,rMpc=null,rOpen=null;
+  function frame(){ const ser=[{data:rOpen.actual.slice(0,i+1),c:'var(--hot)',w:2.2},{data:rMpc.actual.slice(0,i+1),c:'var(--good)',w:2.6}];
+    document.getElementById('s2').innerHTML=plot(W,H,ser);
+    const mok=Math.abs(rMpc.end[0])<0.2; document.getElementById('lab2').innerHTML=`실제 세기 ${fmt(gain,2)}× · <b style="color:var(--good)">MPC ${fmt(rMpc.end[0],2)}</b> ${mok?'(도착)':'<b style="color:var(--hot)">(흔들림)</b>'} vs <b style="color:var(--hot)">개루프 ${fmt(rOpen.end[0],2)}</b> (빗나감)`; }
+  function build(){ rMpc=simRun(gain,true); rOpen=simRun(gain,false); }
+  function render(){ build(); i=TOTAL; frame(); }
+  function go(){ if(timer)clearInterval(timer); build(); i=0; frame(); timer=setInterval(()=>{i++;frame();if(i>=TOTAL){clearInterval(timer);timer=null;}},45); }
+  document.getElementById('ge2').addEventListener('input',e=>{gain=+e.target.value;render();});
+  document.getElementById('go2').onclick=go; render();
+})();
+// ===== STEP 3: summary =====
+(function(){ const W=440,H=150;
+  let s=`<text x="${W/2}" y="22" fill="var(--ink)" font-size="12.5" font-family="monospace" text-anchor="middle">강건함은 보정에서 나온다</text>`;
+  const items=[['🗺️','틀린 모델','예측 빗나감','var(--hot)'],['📏','현실 재측정','매 스텝','var(--q)'],['🎯','보정','목표 도착','var(--good)']];
+  items.forEach((it,i)=>{ const x=14+i*140; s+=`<rect x="${x}" y="40" width="126" height="74" rx="12" fill="var(--panel-2)" stroke="${it[3]}"/><text x="${x+63}" y="66" font-size="19" text-anchor="middle">${it[0]}</text><text x="${x+63}" y="88" fill="${it[3]}" font-size="12" font-family="monospace" text-anchor="middle" font-weight="700">${it[1]}</text><text x="${x+63}" y="104" fill="var(--muted)" font-size="9" font-family="monospace" text-anchor="middle">${it[2]}</text>`;
+    if(i<2)s+=`<text x="${x+133}" y="80" fill="var(--faint)" font-size="15" text-anchor="middle">→</text>`; });
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+  document.getElementById('lab3').innerHTML=`"적당히 틀린 모델 + 자주 보정" > "완벽한 모델 + 한 번 계획". 단, 상태를 <b>잴 수 있어야</b> — 못 재면 추정(13장).`;
+})();
+</script>
+</body>
+</html>

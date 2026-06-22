@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11 · 안정성 가드레일 — 최적제어·MPC, 눈으로 보기</title>
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="icon" type="image/svg+xml" href="shared/favicon.svg">
+<style>
+  .scene{cursor:default;}
+  .big{font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--ink); margin:8px 2px 0;}
+  .ctl{display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap;}
+  .ctl label{font-size:13px; color:var(--muted);}
+  svg{display:block; width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav" id="topnav"></div>
+
+  <header>
+    <div class="tag">PART 4 · 현실의 벽 — MPC · CH 11</div>
+    <h1>안정성 가드레일 — 종단비용과 종단영역</h1>
+    <p class="intro">MPC는 매 스텝 <b>앞 N수</b>만 봐요. 그런데 N이 <b>너무 짧으면</b> 위험해요 — 코앞만 보고 "지금 움직이는 비용"만 아까워하다 보면, <b>목표까지 가지도 못하고</b> 어정쩡하게 멈추거나 흔들릴 수 있죠. 계산을 아끼려 지평을 줄이고 싶은데, 짧으면 불안정하니 딜레마예요. 해법은 지평 <b>끝</b>에 가드레일을 다는 거예요: "이 짧은 계획이 끝난 <b>그 뒤</b>로도 잘 갈 것"이라는 정보를 끝에 얹어 주면, <b>짧은 계획도 먼 미래를 아는 것처럼</b> 행동해요. 그게 <b>종단비용</b>과 <b>종단영역</b>이에요.</p>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button data-s="0" class="active">00 · 짧은 지평의 위험</button>
+    <button data-s="1">01 · 종단비용 가드레일</button>
+    <button data-s="2">02 · 종단영역 — 안전지대</button>
+    <button data-s="3">03 · 정리</button>
+  </nav>
+
+  <!-- STEP 0 -->
+  <section class="panel show" data-panel="0">
+    <span class="kicker" style="color:var(--hot)">Step 00 — Short Horizon Is Risky</span>
+    <h2>너무 짧게 보면 — 목표까지 가지도 못한다</h2>
+    <p class="lead">지평 <b>N</b>을 줄여 보세요. N이 <b>아주 짧으면</b>(1~3), MPC는 "지금 한두 수 안에 줄일 수 있는 비용"만 따져요. 그런데 한두 수로는 위치가 별로 안 줄어드는데 입력은 비싸니, "<b>지금은 가만 있는 게 이득</b>"이라 판단해 <b style="color:var(--hot)">목표 근처에도 못 가고</b> 멈춰 버려요(근시안). 길게 봐야(큰 N) 비로소 끝까지 가죠. 끝(지평 너머)에 대한 정보가 <b>전혀 없기</b> 때문이에요.</p>
+    <div class="ctl"><label>지평 N</label><input type="range" id="N0" min="1" max="25" step="1" value="2"><button class="btn play" id="go0">▶ 시작</button></div>
+    <div class="scene" id="s0"></div>
+    <p class="big" id="lab0"></p>
+    <p class="note" style="margin-top:6px">→ 여기선 종단 가드레일이 <b>없는</b> 상태. 짧을수록 목표에서 멀리 멈춰요.</p>
+  </section>
+
+  <!-- STEP 1 -->
+  <section class="panel" data-panel="1">
+    <span class="kicker" style="color:var(--q)">Step 01 — Terminal Cost</span>
+    <h2>끝에 "그 뒤로도 잘 갈 비용"을 얹으면</h2>
+    <p class="lead">5장의 <b>남은 비용 지도(cost-to-go)</b>를 기억하죠? 짧은 계획의 <b>마지막 상태</b>에 "거기서부터 LQR로 끝까지 갈 때 들 비용"(=그 지도값)을 <b>종단비용</b>으로 얹어 줘요. 그러면 MPC는 "지금 한두 수"만 보는 게 아니라 "<b>그 뒤 LQR이 마무리한다</b>"는 걸 알고 계획해, <b>짧은 지평에서도</b> 목표까지 똑바로 가죠. <b>종단비용</b>을 껐다 켜며 같은 짧은 N에서 비교하세요.</p>
+    <div class="ctl"><label><input type="checkbox" id="tc1" checked> 종단비용(LQR 그릇) 켜기</label><label>N</label><input type="range" id="N1" min="1" max="12" step="1" value="2"><button class="btn play" id="go1">▶ 시작</button></div>
+    <div class="scene" id="s1"></div>
+    <p class="big" id="lab1"></p>
+    <p class="note" style="margin-top:6px">→ 종단비용 ON이면 <b>N=1~2의 아주 짧은 지평</b>도 목표에 정확히 도달 — 끝 너머를 아는 것처럼.</p>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" data-panel="2">
+    <span class="kicker" style="color:var(--v)">Step 02 — Terminal Region</span>
+    <h2>종단영역 — "여기까지만 데려오면 나머지는 LQR이"</h2>
+    <p class="lead">또 하나의 가드레일은 <b>종단영역</b>이에요. 목표 둘레에 <b>"LQR이 확실히 안정시키는 작은 안전지대"</b>(가운데 타원)를 정해 두고, 짧은 계획에게 <b>"N수 안에 이 안전지대 안으로 들어와라"</b>를 <b>의무</b>로 줘요. 일단 안전지대에 들어오면, 그 뒤는 검증된 <b>종단 제어기(LQR)</b>가 목표까지 마무리하죠. "끝을 안전지대에 묶는다"는 이 조건이 짧은 지평에서도 <b>안정성을 보장</b>해요. 출발점을 바꿔 — 계획(파랑)이 안전지대에 닿으면 LQR(초록)이 이어받아요.</p>
+    <div class="ctl"><label>출발 위치</label><input type="range" id="sx2" min="-2.6" max="2.6" step="0.1" value="-2.2"><label>출발 속도</label><input type="range" id="sv2" min="-2" max="2" step="0.1" value="0.6"><button class="btn play" id="go2">▶ 굴리기</button></div>
+    <div class="scene" id="s2"></div>
+    <p class="big" id="lab2"></p>
+    <p class="note" style="margin-top:6px">→ 종단영역 안 = LQR이 안정 보장하는 곳. 계획은 "거기까지"만 책임지면 돼요. <span style="color:var(--faint)">(개념 예시 — 여기선 제어법칙은 LQR 하나로 끝까지 적용하고, 영역에 들어오는 <b>시점</b>을 색으로 표시했어요.)</span></p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" data-panel="3">
+    <span class="kicker" style="color:var(--good)">Step 03 — Recap</span>
+    <h2>정리 — 끝을 묶으면 짧아도 안정</h2>
+    <p class="lead">짧은 지평의 위험은 "끝 너머를 모른다"에서 와요. 그래서 안정성 레시피는 <b>지평의 끝</b>을 묶는 세 가지예요. ① <b>종단비용</b> — 끝 상태에 "그 뒤 LQR로 갈 비용"을 얹어 먼 미래를 아는 것처럼. ② <b>종단영역</b> — 끝을 "LQR이 확실히 안정시키는 안전지대" 안으로 들어오게 의무화. ③ <b>종단 제어기</b> — 안전지대 안에서 마무리할 검증된 제어기(보통 LQR). 이 셋이 맞물리면, <b>계산을 아끼려 지평을 짧게</b> 잡아도 <b>안정성이 보장</b>돼요. 현실 MPC가 짧은 지평으로도 믿음직한 비결이죠.</p>
+    <div class="scene" id="s3"></div>
+    <p class="big" id="lab3"></p>
+    <p class="note" style="margin-top:14px">→ PART 4 끝. 이제 비선형·추정·너머로. 다음 → <a href="12-trajopt.html" style="color:var(--q);font-weight:700">CH 12 · 궤적최적화 — 카트폴 스윙업</a></p>
+  </section>
+
+  <p class="foot">// 코드 없는 직관 입문 · 종단비용·종단영역 모두 브라우저에서 실시간 계산 · <a href="index.html">목차</a></p>
+</div>
+
+<script src="shared/lib.js"></script>
+<script>
+VZ.mountTopnav('#topnav', '11 · 안정성');
+VZ.setupStepper();
+const OC=VZ.OC, clamp=VZ.clamp, fmt=VZ.fmt;
+const dt=0.1; const {A,B}=OC.discretize(OC.PLANTS.doubleInt.Ac,OC.PLANTS.doubleInt.Bc,dt);
+const Q=[[1,0],[0,0.2]], R=[[0.2]], umax=1.5, x0=[2,0], TOTAL=70;
+const {K:Klqr,P:Plqr}=OC.dlqr(A,B,Q,R);
+function plot(W,H,hist,ymin,ymax){ ymin=ymin==null?-1.4:ymin; ymax=ymax==null?2.4:ymax; const padB=16,padT=10,padL=8; const xx=i=>padL+i/TOTAL*(W-padL-6); const yy=v=>H-padB-(v-ymin)/(ymax-ymin)*(H-padB-padT);
+  let s=`<line x1="${padL}" y1="${yy(0)}" x2="${W-6}" y2="${yy(0)}" stroke="var(--good)" stroke-dasharray="4 3" opacity="0.5"/><text x="${W-8}" y="${yy(0)-4}" fill="var(--good)" font-size="9" font-family="monospace" text-anchor="end">목표 0</text>`;
+  let d=''; hist.forEach((v,i)=>d+=(i?'L':'M')+xx(i).toFixed(1)+' '+yy(clamp(v,ymin,ymax)).toFixed(1)+' '); s+=`<path d="${d}" fill="none" stroke="var(--v)" stroke-width="2.6"/>`;
+  if(hist.length){ s+=`<circle cx="${xx(hist.length-1).toFixed(1)}" cy="${yy(clamp(hist[hist.length-1],ymin,ymax)).toFixed(1)}" r="3.5" fill="var(--v)"/>`; }
+  s+=`<text x="${padL+2}" y="14" fill="var(--muted)" font-size="9" font-family="monospace">위치 ↑ / 시간 →</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
+// 후퇴지평 MPC: 매 스텝 finiteLQ(Qf) 게인 적용 (입력 한계)
+function simMPC(N,Qf){ let x=x0.slice(); const hist=[x[0]]; for(let t=0;t<TOTAL;t++){ const {Ks}=OC.finiteLQ(A,B,Q,R,Qf,N); let u=-(Ks[0][0][0]*x[0]+Ks[0][0][1]*x[1]); u=clamp(u,-umax,umax); x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,[u])); hist.push(x[0]); } return {hist,end:x}; }
+
+// ===== STEP 0: short horizon fails (no terminal guard, Qf=Q) =====
+(function(){ const W=440,H=200; let N=2,timer=null,i=0,run=null;
+  function frame(){ document.getElementById('s0').innerHTML=plot(W,H,run.hist.slice(0,i+1));
+    const reached=Math.abs(run.end[0])<0.15; document.getElementById('lab0').innerHTML=`지평 N=${N} (종단 가드레일 없음) · 도착 위치 <b style="color:${reached?'var(--good)':'var(--hot)'}">${fmt(run.end[0],2)}</b> — ${N<=3?'<b style="color:var(--hot)">근시안: 목표에 못 감</b>':reached?'<b style="color:var(--good)">도달</b>(N이 충분히 김)':'아직 모자람'}`; }
+  function build(){ run=simMPC(N,Q); }
+  function render(){ build(); i=TOTAL; frame(); }
+  function go(){ if(timer)clearInterval(timer); build(); i=0; frame(); timer=setInterval(()=>{i++;frame();if(i>=TOTAL){clearInterval(timer);timer=null;}},40); }
+  document.getElementById('N0').addEventListener('input',e=>{N=+e.target.value;render();});
+  document.getElementById('go0').onclick=go; render();
+})();
+// ===== STEP 1: terminal cost fixes short horizon =====
+(function(){ const W=440,H=200; let N=2,tc=true,timer=null,i=0,run=null;
+  function frame(){ document.getElementById('s1').innerHTML=plot(W,H,run.hist.slice(0,i+1));
+    const reached=Math.abs(run.end[0])<0.12; document.getElementById('lab1').innerHTML=`N=${N} · 종단비용 ${tc?'<b style="color:var(--good)">ON</b>':'<b style="color:var(--hot)">OFF</b>'} · 도착 <b style="color:${reached?'var(--good)':'var(--hot)'}">${fmt(run.end[0],2)}</b> — ${tc?(reached?'<b style="color:var(--good)">짧은 N도 목표 도달!</b>':'…'):'<b style="color:var(--hot)">근시안적으로 멈춤</b>'}`; }
+  function build(){ run=simMPC(N, tc?Plqr:Q); }
+  function render(){ build(); i=TOTAL; frame(); }
+  function go(){ if(timer)clearInterval(timer); build(); i=0; frame(); timer=setInterval(()=>{i++;frame();if(i>=TOTAL){clearInterval(timer);timer=null;}},40); }
+  document.getElementById('tc1').addEventListener('change',e=>{tc=e.target.checked;render();});
+  document.getElementById('N1').addEventListener('input',e=>{N=+e.target.value;render();});
+  document.getElementById('go1').onclick=go; render();
+})();
+// ===== STEP 2: terminal region in phase plane =====
+(function(){ const W=440,H=240; let sx=-2.2,sv=0.6,timer=null,traj=[];
+  const X0=-3,X1=3,Y0=-2.4,Y1=2.4; function mapxy(x,y){ return [8+(x-X0)/(X1-X0)*(W-16), H-22-(y-Y0)/(Y1-Y0)*(H-32)]; }
+  // 종단영역: cost-to-go(P) 레벨셋 {xᵀPx ≤ c}. 작은 안전지대.
+  const Cterm=1.2; function inTerm(x,y){ return Plqr[0][0]*x*x+2*Plqr[0][1]*x*y+Plqr[1][1]*y*y <= Cterm; }
+  // 타원 경계 점들
+  function ellipsePts(){ const pts=[]; for(let a=0;a<=Math.PI*2+0.01;a+=0.1){ // param via eigen-ish sampling: solve along direction
+      const dx=Math.cos(a),dy=Math.sin(a); const q=Plqr[0][0]*dx*dx+2*Plqr[0][1]*dx*dy+Plqr[1][1]*dy*dy; const r=Math.sqrt(Cterm/q); pts.push([dx*r,dy*r]); } return pts; }
+  function fulltraj(){ let x=[sx,sv]; const pre=[[x[0],x[1]]]; let phase='plan'; const post=[];
+    for(let t=0;t<120;t++){ let u; if(inTerm(x[0],x[1])){ phase='lqr'; u=-(Klqr[0][0]*x[0]+Klqr[0][1]*x[1]); } else { u=-(Klqr[0][0]*x[0]+Klqr[0][1]*x[1]); } u=clamp(u,-umax,umax);
+      x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,[u])); (phase==='lqr'?post:pre).push([x[0],x[1]]); if(Math.hypot(x[0],x[1])<0.04)break; }
+    return {pre,post}; }
+  function render(anim){ const ell=ellipsePts(); let s='';
+    // grid axes
+    const [ox,oy]=mapxy(0,0); s+=`<line x1="8" y1="${oy}" x2="${W-8}" y2="${oy}" stroke="var(--line)" stroke-dasharray="3 3"/><line x1="${ox}" y1="10" x2="${ox}" y2="${H-22}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+    s+=`<text x="${W-12}" y="${oy-5}" fill="var(--faint)" font-size="9" font-family="monospace" text-anchor="end">위치 →</text><text x="${ox+5}" y="18" fill="var(--faint)" font-size="9" font-family="monospace">↑ 속도</text>`;
+    // terminal region ellipse
+    let de=''; ell.forEach((p,k)=>{ const [X,Y]=mapxy(p[0],p[1]); de+=(k?'L':'M')+X.toFixed(1)+' '+Y.toFixed(1)+' '; }); s+=`<path d="${de}Z" fill="rgba(110,231,183,0.14)" stroke="var(--good)" stroke-width="1.6"/>`;
+    const [tx,ty]=mapxy(0,Y1*0.34); s+=`<text x="${tx}" y="${ty}" fill="var(--good)" font-size="9.5" font-family="monospace" text-anchor="middle">종단영역(LQR 안전지대)</text>`;
+    const {pre,post}=fulltraj(); const npre = anim==null?pre.length:Math.min(anim,pre.length); const npost = anim==null?post.length:Math.max(0,anim-pre.length);
+    function path(arr,n,c){ if(!arr.length||n<=0)return ''; let d=''; for(let k=0;k<n;k++){ const [X,Y]=mapxy(arr[k][0],arr[k][1]); d+=(k?'L':'M')+X.toFixed(1)+' '+Y.toFixed(1)+' '; } return `<path d="${d}" fill="none" stroke="${c}" stroke-width="2.5"/>`; }
+    s+=path(pre,npre,'var(--q)'); if(npost>0){ // connect from last pre
+      let d=''; const seq=[pre[pre.length-1]].concat(post.slice(0,npost)); seq.forEach((p,k)=>{ const [X,Y]=mapxy(p[0],p[1]); d+=(k?'L':'M')+X.toFixed(1)+' '+Y.toFixed(1)+' '; }); s+=`<path d="${d}" fill="none" stroke="var(--good)" stroke-width="2.5"/>`; }
+    const [sX,sY]=mapxy(sx,sv); s+=`<circle cx="${sX.toFixed(1)}" cy="${sY.toFixed(1)}" r="4" fill="none" stroke="var(--hot)" stroke-width="2"/>`;
+    document.getElementById('s2').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+    document.getElementById('lab2').innerHTML=`출발(${fmt(sx,1)}, ${fmt(sv,1)}) · <b style="color:var(--q)">계획</b>이 안전지대 경계까지 데려오면 → <b style="color:var(--good)">종단 제어기(LQR)</b>가 목표로 마무리.`; }
+  function go(){ if(timer)clearInterval(timer); const {pre,post}=fulltraj(); const tot=pre.length+post.length; let k=0; render(0); timer=setInterval(()=>{ k+=2; render(k); if(k>=tot){clearInterval(timer);timer=null;} },40); }
+  document.getElementById('sx2').addEventListener('input',e=>{ if(timer){clearInterval(timer);timer=null;} sx=+e.target.value; render(); });
+  document.getElementById('sv2').addEventListener('input',e=>{ if(timer){clearInterval(timer);timer=null;} sv=+e.target.value; render(); });
+  document.getElementById('go2').onclick=go; render();
+})();
+// ===== STEP 3: summary =====
+(function(){ const W=440,H=160;
+  let s=`<text x="${W/2}" y="20" fill="var(--ink)" font-size="12.5" font-family="monospace" text-anchor="middle">짧은 지평 안정성 = 끝을 묶는 세 가지</text>`;
+  const items=[['💰','종단비용','끝에 LQR 비용'],['🛡️','종단영역','끝을 안전지대로'],['🎮','종단 제어기','LQR이 마무리']];
+  items.forEach((it,i)=>{ const x=14+i*140; s+=`<rect x="${x}" y="40" width="126" height="78" rx="12" fill="var(--panel-2)" stroke="var(--line)"/><text x="${x+63}" y="68" font-size="20" text-anchor="middle">${it[0]}</text><text x="${x+63}" y="90" fill="var(--ink)" font-size="12" font-family="monospace" text-anchor="middle" font-weight="700">${it[1]}</text><text x="${x+63}" y="106" fill="var(--q)" font-size="9.5" font-family="monospace" text-anchor="middle">${it[2]}</text>`; });
+  s+=`<text x="${W/2}" y="142" fill="var(--good)" font-size="11" font-family="monospace" text-anchor="middle">→ 셋이 맞물리면 지평이 짧아도 안정 보장</text>`;
+  document.getElementById('s3').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+  document.getElementById('lab3').innerHTML=`계산을 아끼려 지평을 줄여도, 끝을 묶으면 안전해요. 이게 현실 MPC의 믿음직함.`;
+})();
+</script>
+</body>
+</html>
