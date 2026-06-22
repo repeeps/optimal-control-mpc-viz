@@ -57,7 +57,7 @@
   <section class="panel" data-panel="2">
     <span class="kicker" style="color:var(--v)">Step 02 — How Far to Look</span>
     <h2>얼마나 멀리 볼까 — 새 손잡이</h2>
-    <p class="lead">"앞을 본다"에도 정도가 있어요. <b>조금만</b> 보면 여전히 근시안, <b>충분히</b> 보면 미리 매끄럽게 대비해요. <b>내다보는 거리</b>를 조절하며 같은 목표 점프에 대한 반응을 보세요 — 멀리 볼수록 부드럽고 일찍 출발하죠. (단, 멀리 보려면 미래를 <b>예측할 모델</b>이 필요하고, 계산도 늘어요 — 다음 PART.)</p>
+    <p class="lead">"앞을 본다"에도 정도가 있어요. <b>조금만</b> 보면 점프가 닥쳐서야 출발(근시안), <b>충분히</b> 보면 그만큼 <b>일찍</b> 출발해 목표가 바뀌는 순간엔 이미 따라잡고 있죠. <b>내다보는 거리</b>를 조절하며 출발 시점이 당겨지는 걸 보세요. (단, 멀리 보려면 미래를 <b>예측할 모델</b>이 필요하고, 계산도 늘어요 — 다음 PART.)</p>
     <div class="ctl"><label>내다보는 거리(스텝)</label><input type="range" id="look2" min="0" max="25" step="1" value="12"><button class="btn play" id="go2">▶ 출발</button></div>
     <div class="scene" id="s2"></div>
     <p class="big" id="lab2"></p>
@@ -110,7 +110,7 @@ function plot(W,H,series,opts){ opts=opts||{}; const padL=8,padB=14,padT=8; cons
   // 피드포워드 계획: 외란 없는 '명목 모델'에서 폐루프로 미리 계산한 입력 시퀀스 u_nom[t] (개루프로 그대로 적용)
   const uNom=[]; { let xn=[0,0]; for(let i=0;i<total;i++){ const u=clamp(kp*(refAt(i+L)-xn[0])-kd*xn[1],-5,5); uNom.push(u); xn=OC.vAdd(OC.mvMul(A,xn),OC.mvMul(B,[u])); } }
   function render(){ const rd=[]; for(let i=0;i<=Math.max(t,1);i++)rd.push(refAt(i));
-    document.getElementById('s1').innerHTML=plot(W,H,[{data:rd,c:'var(--faint)',w:1.5,dash:'4 3'},{data:hist,c:'var(--q)',w:2.5}],{N:total,ymin:-0.7,ymax:1.5,vline:T});
+    document.getElementById('s1').innerHTML=plot(W,H,[{data:rd,c:'var(--faint)',w:1.5,dash:'4 3'},{data:hist,c:'var(--q)',w:2.5}],{N:total,ymin:-2.4,ymax:1.5,vline:T});
     document.getElementById('lab1').innerHTML= fb?`피드포워드(미리 겨냥) + 피드백(실제 위치 보정) 둘 다. "외란"을 눌러 밀면 — 다시 끌려와요.`:`피드백 OFF — <b>미리 짠 입력만</b> 그대로(개루프). 외란에 <b style="color:var(--hot)">무력</b>(밀리면 못 돌아옴).`; }
   function step(){ // fb ON: 폐루프(실제 x 반응) / fb OFF: 개루프(미리 짠 uNom 그대로)
     const u = fb ? clamp(kp*(refAt(t+L)-x[0])-kd*x[1],-5,5) : uNom[Math.min(t,total-1)];
@@ -119,7 +119,7 @@ function plot(W,H,series,opts){ opts=opts||{}; const padL=8,padB=14,padT=8; cons
     hist.push(x[0]); t++; render(); if(t>=total){clearInterval(timer);timer=null;} }
   function go(){ if(timer)clearInterval(timer); t=0;x=[0,0];hist=[]; timer=setInterval(step,45); }
   document.getElementById('fb1').addEventListener('change',e=>{fb=e.target.checked;});
-  document.getElementById('kick1').onclick=()=>{ pendKick=-0.9; };
+  document.getElementById('kick1').onclick=()=>{ pendKick=-0.6; };
   document.getElementById('go1').onclick=go;
   document.getElementById('rst1').onclick=()=>{ if(timer)clearInterval(timer); t=0;x=[0,0];hist=[]; render(); };
   render();
@@ -130,7 +130,7 @@ function plot(W,H,series,opts){ opts=opts||{}; const padL=8,padB=14,padT=8; cons
   const refAt=i=>i>=T?1:0;
   function render(){ const rd=[]; for(let i=0;i<=Math.max(t,1);i++)rd.push(refAt(i));
     document.getElementById('s2').innerHTML=plot(W,H,[{data:rd,c:'var(--faint)',w:1.5,dash:'4 3'},{data:hist,c:'var(--v)',w:2.5}],{N:total,ymin:-0.15,ymax:1.4,vline:T});
-    document.getElementById('lab2').innerHTML=`내다보는 거리 ${L}스텝 — ${L===0?'<b style="color:var(--hot)">0이면 반응형(근시안)</b>, 점프 후 출렁':L<8?'조금만 봐서 아직 늦음':'<b style="color:var(--v)">충분히 봐서 미리 매끄럽게</b> 출발'}.`; }
+    document.getElementById('lab2').innerHTML=`내다보는 거리 ${L}스텝 — ${L===0?'<b style="color:var(--hot)">0이면 반응형(근시안)</b>, 점프가 닥쳐서야 출발':L<8?'조금만 봐서 아직 늦게 출발':'<b style="color:var(--v)">충분히 봐서 그만큼 일찍</b> 출발'}.`; }
   function step(){ const u=[clamp(kp*(refAt(t+L)-x[0])-kd*x[1],-4,4)]; x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,u)); hist.push(x[0]); t++; render(); if(t>=total){clearInterval(timer);timer=null;} }
   function go(){ if(timer)clearInterval(timer); t=0;x=[0,0];hist=[]; timer=setInterval(step,45); }
   document.getElementById('look2').addEventListener('input',e=>{L=+e.target.value;});

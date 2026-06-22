@@ -58,7 +58,7 @@
     <span class="kicker" style="color:var(--v)">Step 02 — Tuned by Hand</span>
     <h2>게인 세 개를 일일이 맞춰야 한다</h2>
     <p class="lead">PID 성능은 <b>P·I·D 세 손잡이</b>를 사람이 맞춰야 정해져요. 잘못 맞추면 <b>느리거나(P↓) 출렁이거나(D↓) 천천히 밀려나요(I 과다)</b>. <b>세 슬라이더</b>로 좋은 조합을 직접 찾아보세요 — 쉽지 않죠? 최적제어는 <b>"무엇을 얼마나 싫어하나(비용)"</b>만 정하면 게인이 <b>자동</b>으로 나와요(6장 LQR).</p>
-    <div class="ctl"><label>P</label><input type="range" id="kp2" min="0" max="14" step="0.5" value="6"><label>I</label><input type="range" id="ki2" min="0" max="6" step="0.2" value="0"><label>D</label><input type="range" id="kd2" min="0" max="10" step="0.5" value="4"><button class="btn play" id="go2">▶ 출발</button></div>
+    <div class="ctl"><label>P</label><input type="range" id="kp2" min="0" max="14" step="0.5" value="6"><label>I</label><input type="range" id="ki2" min="0" max="6" step="0.2" value="0"><label>D</label><input type="range" id="kd2" min="1" max="10" step="0.5" value="4"><button class="btn play" id="go2">▶ 출발</button></div>
     <div class="scene" id="s2"></div>
     <p class="big" id="lab2"></p>
     <p class="note" style="margin-top:6px">→ 손튜닝은 시행착오예요. "비용 두 손잡이(Q·R)로 최적 게인 자동 계산"이 LQR(6·7장).</p>
@@ -127,9 +127,11 @@ function plot(W,H,series,opts){ opts=opts||{}; const padL=8,padB=16,padT=8; cons
 
 // ===== STEP 2: hand-tune PID gains =====
 (function(){ const W=440,H=180; let kp=6,ki=0,kd=4,timer=null,t=0,x=[-2,0],integ=0,hist=[]; const total=110;
-  function render(){ document.getElementById('s2').innerHTML=plot(W,H,[{data:hist,c:'var(--good)',w:2.5}],{N:total,ymin:-2.4,ymax:1.2,hline:0});
+  function render(){ const lo=Math.max(-4,Math.min(-2.4,...hist,0)),hi=Math.min(4,Math.max(1.2,...hist,0));
+    document.getElementById('s2').innerHTML=plot(W,H,[{data:hist,c:'var(--good)',w:2.5}],{N:total,ymin:lo,ymax:hi,hline:0});
     const ov=Math.max(0,...hist); const settled=hist.length>10 && Math.abs(hist[hist.length-1])<0.05;
-    document.getElementById('lab2').innerHTML=`P=${fmt(kp,1)} I=${fmt(ki,1)} D=${fmt(kd,1)} · 오버슈트 ${fmt(ov,2)} ${settled?'· <b style="color:var(--good)">정착</b>':(t>=total?'· <b style="color:var(--hot)">아직 못 정착</b>':'')} — 손으로 균형 맞추기.`; }
+    const blew=hist.length&&Math.abs(hist[hist.length-1])>4;
+    document.getElementById('lab2').innerHTML=`P=${fmt(kp,1)} I=${fmt(ki,1)} D=${fmt(kd,1)} · 오버슈트 ${fmt(ov,2)} ${settled?'· <b style="color:var(--good)">정착</b>':blew?'· <b style="color:var(--hot)">발산(화면 밖)</b>':(t>=total?'· <b style="color:var(--hot)">아직 못 정착</b>':'')} — 손으로 균형 맞추기.`; }
   function step(){ const e=0-x[0]; integ+=e*dt; let u=kp*e+ki*integ-kd*x[1]; u=clamp(u,-8,8); x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,[u])); hist.push(x[0]); t++; render(); if(t>=total){clearInterval(timer);timer=null;} }
   function go(){ if(timer)clearInterval(timer); t=0;x=[-2,0];integ=0;hist=[]; timer=setInterval(step,30); }
   ['kp2','ki2','kd2'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{ kp=+document.getElementById('kp2').value; ki=+document.getElementById('ki2').value; kd=+document.getElementById('kd2').value; }));
