@@ -115,7 +115,11 @@ function runILQR(){ let U=new Array(N).fill(0); let X=rollout(U); let J=cost(X,U
       const Jn=cost(Xn,Un); if(Jn<J-1e-6){ U=Un; X=Xn; J=Jn; done=true; break; } }
     curve.push(J); if(want.has(it+1)||!done)snaps.push({X:X.map(s=>s.slice()),U:U.slice(),J,ci:curve.length-1});
     if(!done)break; }
-  snaps.push({X:X.map(s=>s.slice()),U:U.slice(),J,ci:curve.length-1}); return {snaps,curve,best:X,bestU:U}; }
+  snaps.push({X:X.map(s=>s.slice()),U:U.slice(),J,ci:curve.length-1});
+  // 수렴이 빨라 J가 사실상 같은 스냅샷이 생기면 슬라이더 죽은 칸이 됨 → 의미있게 다른 것만 유지
+  const uniq=[]; for(const s of snaps){ if(!uniq.length || Math.abs(uniq[uniq.length-1].J - s.J) > 1) uniq.push(s); }
+  if(uniq[uniq.length-1].J !== snaps[snaps.length-1].J) uniq.push(snaps[snaps.length-1]);
+  return {snaps:uniq,curve,best:X,bestU:U}; }
 const ILQR = runILQR();
 
 // 진자 그리기 (th=0 위)

@@ -46,7 +46,7 @@
   <section class="panel" data-panel="1">
     <span class="kicker" style="color:var(--q)">Step 01 — Why Replan</span>
     <h2>예상 못 한 일이 생기면 — 다시 계획이 구한다</h2>
-    <p class="lead">계획을 한 번만 세우고 끝까지 따르면(개루프), 도중에 <b>외란</b>(갑작스런 밀침)이 오면 계획이 어긋나도 <b>모른 채</b> 진행해 빗나가요. <b>다시 계획(후퇴지평)</b>을 켜면, 매 순간 <b>실제 위치</b>에서 새로 계획하니 외란이 와도 <b>다음 계획에 바로 반영</b>돼 목표로 돌아오죠. <b>다시 계획</b>을 껐다 켜고, <b>외란</b>을 줘 보세요.</p>
+    <p class="lead">계획을 한 번만 세우고 끝까지 따르면(개루프), 도중에 <b>외란</b>(갑작스런 밀침)이 오면 계획이 어긋나도 <b>모른 채</b> 진행해 빗나가요. <b>다시 계획(후퇴지평)</b>을 켜면, 매 순간 <b>실제 위치</b>에서 새로 계획하니 외란이 와도 <b>다음 계획부터 곧바로 되잡기 시작</b>해요(일찍 줄수록 끝까지 더 잘 복귀). <b>다시 계획</b>을 껐다 켜고, <b>외란</b>을 줘 보세요.</p>
     <div class="ctl"><label><input type="checkbox" id="rp1" checked> 다시 계획(후퇴지평)</label><button class="btn play" id="go1">▶ 시작</button> <button class="btn" id="kick1">💥 외란</button> <button class="btn" id="rst1">↺ 리셋</button></div>
     <div class="scene" id="s1"></div>
     <p class="big" id="lab1"></p>
@@ -58,7 +58,7 @@
     <span class="kicker" style="color:var(--v)">Step 02 — Horizon Length</span>
     <h2>얼마나 멀리 계획할까 — 지평 N</h2>
     <p class="lead">매 스텝 내다보는 <b>계획 길이 N</b>이 MPC의 큰 손잡이예요. <b>짧으면</b> 코앞만 봐 근시안적으로 급하게 굴고(때론 불안정), <b>길면</b> 여유롭게 매끄럽게 가지만 매 스텝 풀 계산이 늘어요. <b>지평 N</b>을 바꿔 같은 출발에서 MPC가 어떻게 달라지는지 보세요. (입력 한계도 함께 작용해요.)</p>
-    <div class="ctl"><label>지평 N</label><input type="range" id="N2" min="3" max="35" step="1" value="20"><button class="btn play" id="go2">▶ 시작</button></div>
+    <div class="ctl"><label>지평 N</label><input type="range" id="N2" min="5" max="35" step="1" value="20"><button class="btn play" id="go2">▶ 시작</button></div>
     <div class="scene" id="s2"></div>
     <p class="big" id="lab2"></p>
     <p class="note" style="margin-top:6px">→ N이 짧으면 흔들리고, 길면 부드럽지만 무거워요. 다음 장: 너무 짧을 때의 <b>불안정</b>을 어떻게 막나(종단).</p>
@@ -100,7 +100,7 @@ function engine(panel,opts){ const W=440,H=210; let timer=null,t=0,x=x0.slice(),
   function render(){ document.getElementById(panel.s).innerHTML=plot(W,H,actual,ghost,t); document.getElementById(panel.lab).innerHTML=opts.lab(x,t); }
   function step(){ let u; const replan = opts.replan? opts.replan() : true;
     if(replan){ const r=solveAt(x,N,U0); U0=r.US.slice(1).concat([r.US[r.US.length-1]]); ghost=r.xs.map(p=>p[0]); u=r.US[0][0]; }
-    else { if(!openPlan){ const r=solveAt(x,N,null); openPlan=r.US.map(z=>z[0]); ghost=r.xs.map(p=>p[0]); } u=openPlan[Math.min(t,openPlan.length-1)]; ghost=ghost.slice(1); }
+    else { if(!openPlan){ const r=OC.optU(A,B,x,Q,R,TOTAL,[0,0],{umin:-umax,umax:umax,alpha:0.008,iters:2000}); openPlan=r.US.map(z=>z[0]); ghost=r.xs.map(p=>p[0]); } u=openPlan[Math.min(t,openPlan.length-1)]; ghost=ghost.slice(1); }
     u=clamp(u,-umax,umax); x=OC.vAdd(OC.mvMul(A,x),OC.mvMul(B,[u])); if(pendKick){ x[1]+=pendKick; pendKick=0; } actual.push(x[0]); t++; render(); if(t>=TOTAL){clearInterval(timer);timer=null;} }
   function go(){ if(timer)clearInterval(timer); t=0;x=x0.slice();actual=[x0[0]];U0=null;ghost=[];openPlan=null; timer=setInterval(step,75); }
   function reset(){ if(timer){clearInterval(timer);timer=null;} t=0;x=x0.slice();actual=[x0[0]];U0=null;ghost=[];openPlan=null; render(); }
@@ -108,7 +108,7 @@ function engine(panel,opts){ const W=440,H=210; let timer=null,t=0,x=x0.slice(),
 }
 
 // ===== STEP 0 =====
-(function(){ const e=engine({s:'s0',lab:'lab0'},{N:25,lab:(x,t)=>t===0?'현재 위치에서 앞 25수 계획(점선). 첫 수만 실행할 거예요.':t>=TOTAL?`도착 — 매 스텝 다시 계획하며 목표(0)로. 위치 ${fmt(x[0],2)}.`:`스텝 ${t} · 계획 갱신 → 첫 한 수 실행 → 점선이 앞으로 밀려가요.`});
+(function(){ const e=engine({s:'s0',lab:'lab0'},{N:25,lab:(x,t)=>t===0?'▶를 누르면 — 현재 위치에서 앞 25수 계획(점선)이 그려지고, 첫 수만 실행해요.':t>=TOTAL?`도착 — 매 스텝 다시 계획하며 목표(0)로. 위치 ${fmt(x[0],2)}.`:`스텝 ${t} · 계획 갱신 → 첫 한 수 실행 → 점선이 앞으로 밀려가요.`});
   document.getElementById('go0').onclick=e.go; document.getElementById('rst0').onclick=e.reset; e.render();
 })();
 // ===== STEP 1 =====

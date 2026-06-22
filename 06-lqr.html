@@ -137,7 +137,7 @@ const OC=VZ.OC, clamp=VZ.clamp, fmt=VZ.fmt;
     return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`; }
   function render(){ const r=sim(k1,k2); document.getElementById('s2').innerHTML=plot(r.hist);
     const atLQR=Math.abs(k1-Klqr[0][0])<0.06&&Math.abs(k2-Klqr[0][1])<0.06;
-    const jtxt=r.J===Infinity?'<b style="color:var(--hot)">발산</b>':`<b>${fmt(r.J,1)}</b>`;
+    const jtxt=r.J===Infinity?'<b style="color:var(--hot)">발산</b>':(r.J>300?`<b style="color:var(--hot)">${fmt(r.J,0)} (매우 거침)</b>`:`<b>${fmt(r.J,1)}</b>`);
     document.getElementById('lab2').innerHTML=`게인(위치 ${fmt(k1,2)}, 속도 ${fmt(k2,2)}) · 비용 J ${jtxt} ${atLQR?'· <b style="color:var(--good)">= LQR 최적!</b>':`(LQR 최적 J <b style="color:var(--good)">${fmt(Jlqr,1)}</b>)`}`; }
   document.getElementById('k1').addEventListener('input',e=>{k1=+e.target.value;render();});
   document.getElementById('k2').addEventListener('input',e=>{k2=+e.target.value;render();});

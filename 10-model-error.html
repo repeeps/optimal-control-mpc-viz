@@ -57,7 +57,7 @@
   <section class="panel" data-panel="2">
     <span class="kicker" style="color:var(--v)">Step 02 — How Wrong Can It Be</span>
     <h2>모델이 얼마나 틀려도 버틸까</h2>
-    <p class="lead">실제 엔진 세기를 모델 대비 <b>조절</b>해 보세요(1.0이면 모델이 정확). 한쪽 끝은 엔진이 <b>약하고</b>, 반대쪽은 <b>세요</b>. <b>다시 계획(MPC)</b>은 꽤 넓은 범위에서 <b style="color:var(--good)">목표에 도착</b>하지만, <b>개루프(한 번 계획)</b>는 조금만 틀려도 <b style="color:var(--hot)">빗나가요</b>. 단, MPC도 무한정은 아니에요 — 너무 심하게 틀리면 흔들려요. "어느 정도 틀려도 괜찮다"는 <b>강건함</b>이 매 스텝 보정에서 나와요.</p>
+    <p class="lead">실제 엔진 세기를 모델 대비 <b>조절</b>해 보세요(1.0이면 모델이 정확). 한쪽 끝은 엔진이 <b>약하고</b>, 반대쪽은 <b>세요</b>. <b>다시 계획(MPC)</b>은 꽤 넓은 범위에서 <b style="color:var(--good)">목표에 도착</b>하지만, <b>개루프(한 번 계획)</b>는 조금만 틀려도 <b style="color:var(--hot)">빗나가요</b>. 이 범위에선 MPC가 <b>다 견뎌요</b> — 물론 모델이 극단적으로 틀리면 결국 한계가 있지만요. "어느 정도 틀려도 괜찮다"는 <b>강건함</b>이 매 스텝 보정에서 나와요.</p>
     <div class="ctl"><label>실제 엔진 세기(모델 대비)</label><input type="range" id="ge2" min="0.4" max="1.8" step="0.05" value="1.5"><button class="btn play" id="go2">▶ 둘 다 실행</button></div>
     <div class="scene" id="s2"></div>
     <p class="big" id="lab2"></p>

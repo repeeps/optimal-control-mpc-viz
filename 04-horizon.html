@@ -114,12 +114,12 @@ function costSplit(xs,US){ let je=0,ju=0; for(let t=0;t<xs.length;t++){ je+=xs[t
 (function(){ const W=440,H=180,N=40; let scale=0.55;
   const opt=OC.lqSolve(A,B,x0,Q,R,Qf,N).US.map(u=>u[0]); // optimal input sequence (per-step)
   // sample total cost vs scale to find the true minimizer for labeling
-  let bestS=1,bestJ=1e9; for(let s=0.2;s<=2.0001;s+=0.05){ const US=opt.map(u=>u*s); bestJ=Math.min(bestJ,costSplit(rollU(US),US).J); }
+  let bestS=1,bestJ=1e9; for(let s=0.2;s<=2.0001;s+=0.05){ const US=opt.map(u=>u*s); const j=costSplit(rollU(US),US).J; if(j<bestJ){bestJ=j;bestS=s;} }
   function render(){ const US=opt.map(u=>u*scale); const xs=rollU(US); const pos=xs.map(p=>p[0]); const cs=costSplit(xs,US);
     const hi=Math.max(1.2,Math.max(...pos)+0.2);
     document.getElementById('s1').innerHTML=plot(W,H,[{data:pos,c:'var(--q)',w:2.6}],{N:N,ymin:-2.4,ymax:hi,hline:0});
     const near=Math.abs(cs.J-bestJ)<0.6;
-    document.getElementById('lab1').innerHTML=`세기 ${fmt(scale,2)} · <span style="color:var(--hot)">오차 ${fmt(cs.je,1)}</span> + <span style="color:var(--good)">입력 ${fmt(cs.ju,1)}</span> = <b>J ${fmt(cs.J,1)}</b> ${near?'· <b style="color:var(--good)">거의 최소!</b>':(scale<0.8?'· 약해서 오차가 큼':'· 세서 입력이 큼')}`; }
+    document.getElementById('lab1').innerHTML=`세기 ${fmt(scale,2)} · <span style="color:var(--hot)">오차 ${fmt(cs.je,1)}</span> + <span style="color:var(--good)">입력 ${fmt(cs.ju,1)}</span> = <b>J ${fmt(cs.J,1)}</b> ${near?'· <b style="color:var(--good)">거의 최소!</b>':(scale<bestS?'· 약해서 오차가 큼':'· 세서 입력이 큼')}`; }
   document.getElementById('scale1').addEventListener('input',e=>{scale=+e.target.value;render();});
   render();
 })();

@@ -58,7 +58,7 @@
     <span class="kicker" style="color:var(--v)">Step 02 — Tuned by Hand</span>
     <h2>게인 세 개를 일일이 맞춰야 한다</h2>
     <p class="lead">PID 성능은 <b>P·I·D 세 손잡이</b>를 사람이 맞춰야 정해져요. 잘못 맞추면 <b>느리거나(P↓) 출렁이거나(D↓) 천천히 밀려나요(I 과다)</b>. <b>세 슬라이더</b>로 좋은 조합을 직접 찾아보세요 — 쉽지 않죠? 최적제어는 <b>"무엇을 얼마나 싫어하나(비용)"</b>만 정하면 게인이 <b>자동</b>으로 나와요(6장 LQR).</p>
-    <div class="ctl"><label>P</label><input type="range" id="kp2" min="0" max="14" step="0.5" value="6"><label>I</label><input type="range" id="ki2" min="0" max="6" step="0.2" value="0"><label>D</label><input type="range" id="kd2" min="1" max="10" step="0.5" value="4"><button class="btn play" id="go2">▶ 출발</button></div>
+    <div class="ctl"><label>P</label><input type="range" id="kp2" min="0" max="14" step="0.5" value="6"><label>I</label><input type="range" id="ki2" min="0" max="6" step="0.2" value="0"><label>D</label><input type="range" id="kd2" min="1" max="10" step="0.5" value="1.5"><button class="btn play" id="go2">▶ 출발</button></div>
     <div class="scene" id="s2"></div>
     <p class="big" id="lab2"></p>
     <p class="note" style="margin-top:6px">→ 손튜닝은 시행착오예요. "비용 두 손잡이(Q·R)로 최적 게인 자동 계산"이 LQR(6·7장).</p>
