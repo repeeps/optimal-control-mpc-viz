@@ -54,12 +54,12 @@
   <section class="panel" data-panel="1">
     <span class="kicker" style="color:var(--q)">Step 01 — Three Views of Time</span>
     <h2>PID · LQR · MPC — 시간을 보는 법이 다르다</h2>
-    <p class="lead">세 컨트롤러의 차이는 딱 하나, <b>"시간을 어떻게 보느냐"</b>예요. PID는 <b>과거·현재 오차</b>만, LQR은 <b>먼 미래 전체</b>를 한 번에 계산해 둔 반사신경, MPC는 <b>유한한 미래를 내다보고</b> 매 순간 다시 계획해요. 아래 타임라인에서 각자 보는 구간을 비교하세요.</p>
+    <p class="lead">세 컨트롤러의 차이는 딱 하나, <b>"시간을 어떻게 보느냐"</b>예요. PID는 <b>과거·현재 오차</b>만, LQR은 <b>먼 미래 전체</b>를 한 번에 계산해 둔 반사신경, MPC는 <b>유한한 미래(지평=내다보는 시간 길이)를 내다보고</b> 매 순간 다시 계획해요. 아래 타임라인에서 각자 보는 구간을 비교하세요.</p>
     <div class="scene" id="s1"></div>
     <table class="cmp">
       <tr><th>컨트롤러</th><th>보는 시간</th><th>모델</th><th>제약</th><th>한 줄</th></tr>
       <tr><td><b style="color:var(--hot)">PID</b></td><td>과거·현재 오차</td><td>불필요</td><td>못 다룸</td><td>오차에 반응</td></tr>
-      <tr><td><b style="color:var(--good)">LQR</b></td><td>먼 미래 전체</td><td>선형 필요</td><td>못 다룸</td><td>비용 최적 피드백(u=−Kx)</td></tr>
+      <tr><td><b style="color:var(--good)">LQR</b></td><td>(충분히) 먼 미래</td><td>선형 필요</td><td>못 다룸</td><td>비용 최적 피드백(u=−Kx)</td></tr>
       <tr><td><b style="color:var(--q)">MPC</b></td><td>유한한 미래(지평)</td><td>필요</td><td><b>직접 다룸</b></td><td>예측·최적화·재계획</td></tr>
     </table>
     <p class="big" id="lab1">이 표가 코스 전체의 광고판이에요. 칸을 하나씩 채워 나가요.</p>
@@ -131,8 +131,8 @@ function svgWrap(W,H,inner){ return `<svg viewBox="0 0 ${W} ${H}" width="100%">$
 
 // ===== STEP 2: PID vs MPC with input limit =====
 (function(){ const W=440,H=180,b=track(W,H); const ULIM=1.2; const Q=[[4,0],[0,0.2]],R=[[0.4]]; const N=25;
-  let xp,xm,predM,timer=null,t=0,running=false;
-  function reset(){ if(timer){clearInterval(timer);timer=null;} xp=[-2.2,0]; xm=[-2.2,0]; predM=null; t=0; running=false; render(); }
+  let xp,xm,predM,timer=null,t=0,running=false,ovP=0,ovM=0;
+  function reset(){ if(timer){clearInterval(timer);timer=null;} xp=[-2.2,0]; xm=[-2.2,0]; predM=null; t=0; running=false; ovP=0; ovM=0; render(); }
   function render(){ const rowP=b.y0-26, rowM=b.y0+26;
     let s=`<line x1="${b.X(-3)}" y1="${rowP}" x2="${b.X(3)}" y2="${rowP}" stroke="var(--line)" stroke-width="1.5"/><line x1="${b.X(-3)}" y1="${rowM}" x2="${b.X(3)}" y2="${rowM}" stroke="var(--line)" stroke-width="1.5"/>`;
     s+=`<line x1="${b.X(0)}" y1="${rowP-22}" x2="${b.X(0)}" y2="${rowM+22}" stroke="var(--hot)" stroke-width="1.5" stroke-dasharray="3 3"/><text x="${b.X(0)}" y="14" fill="var(--hot)" font-size="10" font-family="monospace" text-anchor="middle">목표</text>`;
@@ -141,13 +141,13 @@ function svgWrap(W,H,inner){ return `<svg viewBox="0 0 ${W} ${H}" width="100%">$
     s+=`<circle cx="${b.X(xp[0])}" cy="${rowP}" r="10" fill="var(--hot)" stroke="#fff" stroke-width="1.5"/><text x="${b.X(-2.8)}" y="${rowP-14}" fill="var(--hot)" font-size="11" font-family="monospace">PID</text>`;
     s+=`<circle cx="${b.X(xm[0])}" cy="${rowM}" r="10" fill="var(--q)" stroke="#fff" stroke-width="1.5"/><text x="${b.X(-2.8)}" y="${rowM+22}" fill="var(--q)" font-size="11" font-family="monospace">MPC</text>`;
     document.getElementById('s2').innerHTML=svgWrap(W,H,s);
-    const ovP=Math.max(0,-xp[0]), ovM=Math.max(0,-xm[0]); // 0 넘어간 정도(오버슈트)
-    document.getElementById('lab2').innerHTML= !running&&t===0?'"출발"로 둘을 동시에 보내보세요. 입력엔 한계가 있어요.':`PID 오버슈트 ${fmt(Math.max(...[ovP]),2)} vs MPC ${fmt(ovM,2)} — MPC는 미리 감속해 한계 안에서 부드럽게 멈춰요.`; }
+    document.getElementById('lab2').innerHTML= !running&&t===0?'"출발"로 둘을 동시에 보내보세요. 입력엔 한계가 있어요.':`PID 오버슈트 <b style="color:var(--hot)">${fmt(Math.max(0,ovP),2)}</b> vs MPC <b style="color:var(--q)">${fmt(Math.max(0,ovM),2)}</b> — MPC는 미리 감속해 한계 안에서 부드럽게 멈춰요.`; }
   function step(){ // PID: 포화된 PD
     let uP=6*(0-xp[0])-4*xp[1]; uP=clamp(uP,-ULIM,ULIM); xp=OC.vAdd(OC.mvMul(A,xp),OC.mvMul(B,[uP]));
     // MPC: 제약 유한지평 최적화(warm), 첫 수 적용
     const ws=OC.lqSolve(A,B,xm,Q,R,Q,N,[0,0]); const sol=OC.optU(A,B,xm,Q,R,N,[0,0],{U0:ws.US.map(u=>[clamp(u[0],-ULIM,ULIM)]),alpha:0.03,iters:60,umin:-ULIM,umax:ULIM});
     predM=sol.xs; const uM=sol.US[0][0]; xm=OC.vAdd(OC.mvMul(A,xm),OC.mvMul(B,[uM]));
+    ovP=Math.max(ovP,xp[0]); ovM=Math.max(ovM,xm[0]); // 목표(0)를 넘어선 최대치 = 오버슈트
     t++; render(); if(t>90){ clearInterval(timer); timer=null; running=false; } }
   function go(){ if(running)return; reset(); running=true; timer=setInterval(step,60); }
   document.getElementById('go2').onclick=go;
